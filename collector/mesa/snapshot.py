@@ -259,6 +259,10 @@ def build():
                               for c in db.get_items(sid, "noticia", current_only=False)
                               if (c.get("fecha") or "") >= lim), key=lambda c: (c.get("fecha") or "", c["_first_seen"]), reverse=True)[:120]
 
+        # Notas oficiales de todo el Estado (gob.pe): solo las de emergencia de los últimos 7 días, ya ubicadas
+        from .sources import gobpe_estado as _gest
+        estado = _gest.para_tablero()
+
         # ── Región (código de 2 dígitos) en cada registro, para el filtro del dashboard ──
         rc = geo.region_code
         for a in avisos_out:
@@ -325,7 +329,7 @@ def build():
             "sismos": sismos, "focos": focos, "alertas": alertas, "zonas": zonas, "vias": vias, "viasEventos": vias_eventos,
             "bomberos": bomberos, "bomberosMedicas": bomberos_med, "mar": mar, "obras": obras, "recursos": recursos, "sinpad": sinpad, "declaratorias": declaratorias, "viasFotos": vias_fotos[:80],
             "enfen": {"ultimo_comunicado": com[0] if com else {}}, "firmsCount": firms_n,
-            "comunicados": comunicados, "regions": sorted(regions, key=lambda r: r["n"]),
+            "comunicados": comunicados, "estado": estado, "regions": sorted(regions, key=lambda r: r["n"]),
             "fotosDia": fotos_dia[:80], "danos": danos,
         }
         data["buildMs"] = int((time.time() - t0) * 1000)

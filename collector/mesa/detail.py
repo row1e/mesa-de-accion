@@ -20,6 +20,7 @@ TTL = {  # segundos que vale el enriquecimiento cacheado
     ("ingemmet", "zona_alerta"): 3600, ("indeci", "item"): 3600, ("senamhi_avisos", "aviso"): 6 * 3600,
     ("provias", "emergencia"): 1800, ("bomberos", "parte"): 600,
     **{(sid, "noticia"): 6 * 3600 for sid in ("com_pnp", "com_provias", "com_mtc", "com_mininter")},
+    ("gobpe_estado", "nota"): 6 * 3600,
 }
 LEVEL_WORDS = {"AMARILLO": 2, "NARANJA": 3, "ROJO": 4}
 
@@ -539,6 +540,20 @@ def _f_noticia(it, ex):
             "fields": {k: v for k, v in it.items() if not k.startswith("_")}}
 
 
+def _f_nota_estado(it, ex):
+    from .sources.gobpe_estado import lugar_texto
+    tipo = {"nacional": "Institución nacional", "regional": "Gobierno regional", "municipal": "Municipalidad"}.get(it.get("inst_tipo"), "—")
+    fecha = it.get("fecha") or ""
+    return {"title": it["titulo"], "subtitle": it["inst_nombre"], "level": None,
+            "facts": [["Institución", it["inst_nombre"]], ["Nivel de gobierno", tipo],
+                      ["Publicada", f"{fecha[:10]} {fecha[11:16]}".strip() or "—"], ["Tipo de nota", it.get("tipo_nota")],
+                      ["Lugar (detectado en el texto)", lugar_texto(it) or "Sin lugar: alcance nacional"],
+                      ["Temas", ", ".join(it.get("temas") or []) or "—"]],
+            "text": ex.get("text") or it.get("resumen"), "images": ex.get("images") or [],
+            "links": [{"label": f"Nota en gob.pe ({it['inst_nombre']})", "url": it["url"]}],
+            "fields": {k: v for k, v in it.items() if not k.startswith("_")}}
+
+
 def _f_enfen(it, ex):
     return {"title": f"Comunicado Oficial ENFEN N° {it['numero']}-{it['anio']}", "subtitle": f"Estado del sistema de alerta: {it.get('estado') or '—'}",
             "level": 3 if "Alerta" in (it.get("estado") or "") else None,
@@ -550,6 +565,7 @@ def _f_enfen(it, ex):
 
 ENRICH = {
     **{(sid, "noticia"): _gobpe for sid in ("com_pnp", "com_provias", "com_mtc", "com_mininter")},
+    ("gobpe_estado", "nota"): lambda it: _gobpe({**it, "source": "gobpe_estado"}),
     ("igp", "sismo"): _igp, ("indeci", "item"): _indeci, ("senamhi_avisos", "aviso"): _aviso,
     ("serfor", "alerta"): _arc(f"{SERFOR}/2", lambda it: it["oid"]),
     ("serfor", "foco"): _arc(f"{SERFOR}/0", lambda it: it["oid"]),
@@ -564,5 +580,5 @@ FORMAT = {
     ("senamhi_uv", "uv_zona"): _f_uv, ("senamhi_pronostico", "ciudad"): _f_pronostico,
     ("senamhi_avisos", "aviso"): _f_aviso, ("firms", "deteccion"): _f_firms, ("provias", "emergencia"): _f_provias,
     ("bomberos", "parte"): _f_bomberos, ("dhn_avisos", "aviso_dhn"): _f_aviso_dhn, ("olas_openmeteo", "punto"): _f_ola_punto, ("ana_obras", "obra"): _f_obra_ana, ("indeci_recursos", "recurso"): _f_recurso, ("corresponsales", "reporte"): _f_reporte,
-    ("declaratorias", "decreto"): _f_decreto,
+    ("declaratorias", "decreto"): _f_decreto, ("gobpe_estado", "nota"): _f_nota_estado,
 }

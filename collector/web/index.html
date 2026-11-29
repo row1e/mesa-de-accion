@@ -11,7 +11,7 @@
   --line:#DCDBD3; --line-2:#EAE9E3; --brand:#FFD100; --brand-ink:#15140F; --brand-on-ink:var(--brand);
   --land:#E6E5DE; --land-line:#FFFFFF; --dep-line:#8E8B80;
   --n1:#7DB46C; --n2:#E9BF1F; --n3:#EA7A1A; --n4:#D0302F;
-  --sismo:#3559D6; --fuego:#E3170A; --hidro:#0E8FA3; --geo:#7A5A2E; --indeci:#15140F;
+  --sismo:#3559D6; --fuego:#E3170A; --hidro:#0E8FA3; --geo:#7A5A2E; --indeci:#15140F; --estado:#A3266B;
   --ok:#2F7D4F; --ok-bg:#E3F1E7; --warn:#9A6A00; --warn-bg:#FBF0D2; --bad:#B42323; --bad-bg:#F8E0DE;
   --uv0:#EEEAF6; --uv1:#CFC3E8; --uv2:#A38BD2; --uv3:#7755B8; --uv4:#4B2A8C;
   --ll1:#D6E8F8; --ll2:#9CC6EE; --ll3:#5A9FDF; --ll4:#2468B8; --ll5:#123F7A; --nube:#44506A; --tormenta:#6A2FB0;
@@ -22,7 +22,7 @@
     --ground:#121210; --surface:#1B1A17; --surface-2:#22211D; --ink:#F1F0EA; --ink-2:#C4C2B8; --ink-3:#8F8C81;
     --line:#35342E; --line-2:#2A2925; --land:#3A3833; --land-line:#1B1A17; --dep-line:#8C897E;
     --n1:#6E9F5F; --n2:#E3B81A; --n3:#E8791F; --n4:#E0443F;
-    --sismo:#7B98FF; --fuego:#FF3B2E; --hidro:#34B9CC; --geo:#C49A5C; --indeci:#F1F0EA;
+    --sismo:#7B98FF; --fuego:#FF3B2E; --hidro:#34B9CC; --geo:#C49A5C; --indeci:#F1F0EA; --estado:#F07AB4;
     --ok:#7CCB98; --ok-bg:#1F3326; --warn:#E7BE55; --warn-bg:#352C14; --bad:#F08A84; --bad-bg:#3A1C1A;
     --uv0:#2A2533; --uv1:#43365E; --uv2:#6A52A0; --uv3:#9579D6; --uv4:#C9B6FF;
     --ll1:#1E3247; --ll2:#25507D; --ll3:#2F72B5; --ll4:#5097E3; --ll5:#9AC8FF; --nube:#ECEFF5; --tormenta:#C7A6FF;
@@ -32,7 +32,7 @@
   --ground:#121210; --surface:#1B1A17; --surface-2:#22211D; --ink:#F1F0EA; --ink-2:#C4C2B8; --ink-3:#8F8C81;
   --line:#35342E; --line-2:#2A2925; --land:#3A3833; --land-line:#1B1A17; --dep-line:#8C897E;
   --n1:#6E9F5F; --n2:#E3B81A; --n3:#E8791F; --n4:#E0443F;
-  --sismo:#7B98FF; --fuego:#FF3B2E; --hidro:#34B9CC; --geo:#C49A5C; --indeci:#F1F0EA;
+  --sismo:#7B98FF; --fuego:#FF3B2E; --hidro:#34B9CC; --geo:#C49A5C; --indeci:#F1F0EA; --estado:#F07AB4;
   --ok:#7CCB98; --ok-bg:#1F3326; --warn:#E7BE55; --warn-bg:#352C14; --bad:#F08A84; --bad-bg:#3A1C1A;
   --uv0:#2A2533; --uv1:#43365E; --uv2:#6A52A0; --uv3:#9579D6; --uv4:#C9B6FF;
     --ll1:#1E3247; --ll2:#25507D; --ll3:#2F72B5; --ll4:#5097E3; --ll5:#9AC8FF; --nube:#ECEFF5; --tormenta:#C7A6FF;
@@ -426,6 +426,16 @@ footer{margin-top:56px;padding-top:14px;border-top:1px solid var(--line);font-si
 .feed.com .inst{font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--ink-2)}
 .feed.com .d{font-size:13px;color:var(--ink-2);margin-top:2px}
 .feed.com details{margin-top:4px;font-size:13px}
+.est-regs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px;font-size:13px}
+.est-regs button{font:inherit;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}
+.est-regs button:hover{border-color:var(--estado)}
+.est-tipo{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:3px;background:var(--estado);color:var(--surface);font-size:10px;letter-spacing:.04em}
+.est-lug{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:12.5px;margin-top:3px;color:var(--ink-2)}
+.est-lug>span:first-child{font-weight:600;color:var(--ink)}
+.est-tema{padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--ink-2)}
+.linkish{font:inherit;font-size:12.5px;padding:0;margin-top:4px;border:0;background:none;color:var(--ink-2);text-decoration:underline;cursor:pointer}
+.linkish:hover{color:var(--ink)}
+#map .estn{font:700 9.5px/1 var(--f-body,inherit);fill:var(--surface);pointer-events:none}
 .feed.com summary{cursor:pointer;color:var(--ink-3);font-size:12.5px}
 .feed.com .txt{margin-top:6px;color:var(--ink-2);line-height:1.55;max-height:260px;overflow:auto;border-left:2px solid var(--line);padding-left:10px}
 /* últimos datos recibidos */
@@ -739,6 +749,7 @@ main.wrap section{scroll-margin-top:var(--barH,112px)}   /* la barra fija no deb
     <a href="#sinpad-sec">Historial SINPAD</a>
     <a href="#bom-sec">Bomberos (CGBVP)</a>
     <a href="#ciud-sec">Nuestros corresponsales</a>
+    <a href="#est-sec">Respuesta del Estado</a>
     <a href="#com-sec">Comunicados</a>
     <a href="#igp-sec">Sismos (IGP)</a>
     <a href="#serfor-sec">Incendios (SERFOR)</a>
@@ -959,6 +970,11 @@ main.wrap section{scroll-margin-top:var(--barH,112px)}   /* la barra fija no deb
         <p style="margin:12px 0 0"><a class="fp-btn ciud-open" href="/reportar" target="_blank" rel="noopener">Abrir el formulario ↗</a></p>
       </div>
     </div>
+  </section>
+  <section id="est-sec">
+    <div class="sec-head"><div><p class="eyebrow">gob.pe · ministerios, gobiernos regionales y municipalidades</p><h2>Respuesta del Estado</h2></div><span class="src">gob.pe/busquedas (notas, por fecha)</span></div>
+    <div class="panel"><div class="filters" id="est-filters"></div><p class="est-regs" id="est-regs" hidden></p>
+      <ul class="feed com est" id="est"></ul><button type="button" class="more" id="est-more" hidden></button><p class="note" id="est-note"></p></div>
   </section>
   <section id="com-sec">
     <div class="sec-head"><div><p class="eyebrow">gob.pe · PNP · PROVIAS · MTC · MININTER</p><h2>Comunicados oficiales</h2></div><span class="src">gob.pe/institucion/{pnp|pvn|mtc|mininter}/noticias.json</span></div>

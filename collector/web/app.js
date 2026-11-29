@@ -41,7 +41,7 @@ const verMas = (mostrados, total) => total > mostrados
   ? `<li class="mas"><button type="button" class="more" data-mas>Ver ${Math.min(POR_PAGINA, total - mostrados)} más · ${total} en total</button></li>` : "";
 
 /* ── filtro por región ──────────────────────────────────────────── */
-const REG_SECTIONS = ["mapa", "senamhi", "indeci-sec", "vias-sec", "mar-sec", "obras-sec", "dee-sec", "recursos-sec", "sinpad-sec", "bom-sec", "com-sec", "igp-sec", "serfor-sec", "ing-sec"];
+const REG_SECTIONS = ["mapa", "senamhi", "indeci-sec", "vias-sec", "mar-sec", "obras-sec", "dee-sec", "recursos-sec", "sinpad-sec", "bom-sec", "est-sec", "com-sec", "igp-sec", "serfor-sec", "ing-sec"];
 const plural = (n, one, many) => `${nf.format(n)} ${n === 1 ? one : many}`;
 const regName = code => title(D?.regions?.find(r => r.id === code)?.n || "");
 function makeView() {
@@ -61,6 +61,7 @@ function makeView() {
     mar: {...(D.mar || {}), avisos: (D.mar?.avisos || []).filter(a => (a.regs || []).includes(R)), puntos: (D.mar?.puntos || []).filter(p => p.reg === R)},
     bomberosMedicas: {...(D.bomberosMedicas || {}), total: D.bomberosMedicas?.por_reg?.[R] || 0, atendiendo: null},
     comunicados: (D.comunicados || []).filter(c => c.regs?.includes(R)),
+    estado: (D.estado || []).filter(c => c.regiones?.includes(R)),
     fotosDia: (D.fotosDia || []).filter(f => f.reg === R),
     danos: D.danos ? {...D.danos, ...(D.danos.por_reg[R] || {totales: {}, nuevos: {}, seguimiento: {}, n_eventos: 0, n_nuevos: 0}),
       eventos: D.danos.eventos.filter(e => e.por_reg && e.por_reg[R]).map(e => ({...e, totales: e.por_reg[R]}))} : null,
@@ -415,6 +416,7 @@ const layerDefs = [
   { id: "hidro", label: "Estaciones hidrológicas", sw: `<i class="sw" style="background:var(--hidro)"></i>`, n: () => V.hidro.length },
   { id: "vias", label: "Emergencias viales PROVIAS", sw: `<i class="sw" style="background:var(--n2);transform:rotate(45deg);border-radius:1px;outline:1.5px solid var(--ink)"></i>`, n: () => V.vias.length },
   { id: "reportes", label: "Reportes de corresponsales", sw: `<i class="sw" style="background:var(--brand);border:1.5px solid var(--ink);border-radius:2px"></i>`, n: () => REP.lista.filter(r => r.lat != null && r.estado !== "descartado" && (!state.region || r.reg === state.region)).length },
+  { id: "estado", label: "Respuesta del Estado · notas gob.pe (72 h)", sw: `<i class="sw" style="background:var(--estado);border:1.5px solid var(--surface);outline:1px solid var(--estado)"></i>`, n: () => estProvs().length, unit: "prov." },
   { id: "recursos", label: "Recursos declarados · INDECI", sw: `<i class="sw" style="background:var(--ok);border-radius:1px;border:1.5px solid var(--ink)"></i>`, n: () => (V.recursos?.puntos || []).length + recMaqProv().length },
   { id: "obras", label: "Obras de prevención · ANA", sw: `<i class="sw" style="background:var(--sismo);border:1.5px solid var(--ink)"></i>`, n: () => (V.obras || []).length },
   { id: "oleaje", label: "Oleaje · avisos DHN", sw: `<i class="sw sq" style="background:repeating-linear-gradient(45deg,var(--n3) 0 2px,transparent 2px 4px)"></i>`, n: () => Object.keys(marProvs("oleaje")).filter(p => !state.region || p.startsWith(state.region)).length, unit: "prov." },
@@ -596,7 +598,7 @@ const GRUPOS_CAPAS = [
   ["incendios", "Incendios", ["alertas", "focos"]],
   ["sismos", "Sismos", ["sismos7", "sismos", "sismos365"]],
   ["clima", "Clima y mar", ["nubes", "temperatura", "hidro", "oleaje", "viento", "olas"]],
-  ["prevencion", "Prevención y respuesta", ["recursos", "obras", "zonas"]],
+  ["prevencion", "Prevención y respuesta", ["estado", "recursos", "obras", "zonas"]],
   ["referencia", "Referencia", ["ciudades", "carreteras", "rios"]],
 ];
 let gruposPlegados = new Set();
@@ -854,7 +856,7 @@ const ORG = { igp: "IGP · Centro Sismológico Nacional", serfor: "SERFOR · Mon
   senamhi_pronostico: "SENAMHI · Pronóstico por ciudad", corresponsales: "Reporte de corresponsal", indeci: "INDECI · COEN", firms: "NASA FIRMS",
   enfen: "ENFEN · Comisión Multisectorial", com_pnp: "PNP · Comunicados (gob.pe)", com_provias: "PROVIAS Nacional · Notas de prensa (gob.pe)",
   provias: "PROVIAS Nacional · Emergencias viales", bomberos: "CGBVP · Bomberos · Emergencias 24 horas", dhn_avisos: "DHN · Avisos especiales de oleaje y viento",
-  clima_openmeteo: "Open-Meteo · lluvia, nubes y viento (modelo referencial)", olas_openmeteo: "Open-Meteo Marine · modelo referencial", ana_obras: "ANA · Obras de prevención (puntos críticos 2026)", indeci_recursos: "INDECI · Recursos declarados ante el FEN", sinpad_historial: "INDECI · SINPAD (historial)", declaratorias: "PCM · Estados de emergencia (El Peruano)", com_mtc: "MTC · Notas de prensa (gob.pe)", com_mininter: "MININTER · Notas de prensa (gob.pe)" };
+  clima_openmeteo: "Open-Meteo · lluvia, nubes y viento (modelo referencial)", olas_openmeteo: "Open-Meteo Marine · modelo referencial", ana_obras: "ANA · Obras de prevención (puntos críticos 2026)", indeci_recursos: "INDECI · Recursos declarados ante el FEN", sinpad_historial: "INDECI · SINPAD (historial)", declaratorias: "PCM · Estados de emergencia (El Peruano)", com_mtc: "MTC · Notas de prensa (gob.pe)", com_mininter: "MININTER · Notas de prensa (gob.pe)", gobpe_estado: "gob.pe · Notas oficiales de todo el Estado" };
 const refId = r => r && `${r.source}|${r.kind}|${r.key}`;
 let detailReq = 0;
 function closeDetail() {
@@ -1005,6 +1007,17 @@ function renderPoints() {
       if (items.length > 1) el.append("text").attr("class", "icn").attr("x", 8.5).attr("y", -5.5).text(items.length);
     });
     g.call(on, ([p, items]) => `<b>INDECI · ${items.length} reporte${items.length > 1 ? "s" : ""}</b>` + items.slice(0, 5).map(i => `<span class="ti">${esc(title(i.evento))} — ${esc(title(i.distrito))}${i.seguimiento ? ` <span class="tseg">seguimiento</span>` : ""}${indeciWhen(i)}</span>`).join("") + (items.length > 5 ? `<span class="ti">y ${items.length - 5} más</span>` : "") + `<span style="opacity:.7">Ubicado en la provincia (centroide) · ícono: el reporte más reciente</span>`, ([p]) => ({group: p, source: "indeci", kind: "group", key: p}));
+  }
+  if (en("estado")) {   // notas de las últimas 72 h por provincia; las que solo nombran la región, en su capital
+    const g = layer(estProvs(), "g", d => V.provCentroids[d.prov]);
+    g.append("circle").attr("r", d => 5 + Math.sqrt(d.items.length) * 2.2).attr("fill", css("--estado"))
+      .attr("stroke", css("--surface")).attr("stroke-width", 1.5);
+    g.filter(d => d.items.length > 1).append("text").attr("class", "estn").attr("text-anchor", "middle").attr("dy", ".35em").text(d => d.items.length);
+    g.call(on, d => `<b>gob.pe · ${plural(d.items.length, "nota oficial", "notas oficiales")} en 72 h</b>`
+      + d.items.slice(0, 5).map(c => `<span class="ti">${esc(c.titulo)} — ${esc(c.inst_nombre.split(" - ")[0])}<span class="tw">${estWhen(c)}</span></span>`).join("")
+      + (d.items.length > 5 ? `<span class="ti">y ${d.items.length - 5} más</span>` : "")
+      + `<span style="opacity:.7">Provincia ${esc(title(d.nombre))}${d.general ? ` · ${d.general} sobre la región en general, ubicada${d.general > 1 ? "s" : ""} en su capital` : ""}</span>`,
+      d => ({source: "gobpe_estado", kind: "nota", key: d.items[0]._key}));
   }
   if (en("bomberos")) layer(V.bomberos.filter(bomLL).sort((a, b) => bomGrande(a) - bomGrande(b)), "path", bomLL)
     .attr("d", d3.symbol(d3.symbolCross, d => (d.estado === "Atendiendo" ? 95 : 48) * (bomGrande(d) ? 2.4 : 1)))
@@ -1170,6 +1183,10 @@ function renderThesis() {
     ["#indeci-sec", nuevos.length, `emergencias nuevas${en} reportadas por INDECI en ${V.indeciWindowH} h`, topEv.length ? topEv.map(([e, k]) => `${esc(e)} (${k})`).join(" · ") : "sin reportes nuevos", null],
     ["#vias-sec", vi, `vías <b>interrumpidas</b>${en} (PROVIAS)`, `${vc} por confirmar · ${plural(V.vias.length, "emergencia vial", "emergencias viales")} en total`, vi ? "--n4" : null],
     ["#bom-sec", bAct.length, `emergencias que los bomberos atienden <b>ahora</b>${en}`, V.bomberos.length || !R ? `${bGr ? `<b>${bGr} grande${bGr === 1 ? "" : "s"}</b> (${BOM_GRANDE}+ unidades) · ` : ""}${bInc} incendio${bInc === 1 ? "" : "s"} · ${nf.format(V.bomberos.length)} partes en 24 h (Lima, Callao y costa sur)` : "la página del CGBVP no cubre esta región", bGr ? "--n4" : bInc ? "--fuego" : null],
+    (() => { const h24 = V.estado.filter(c => estT(c) > desde), top = R ? d3.rollups(h24, v => v.length, c => c.inst_nombre.split(" - ")[0]) : d3.rollups(h24.filter(c => c.regiones[0]), v => v.length, c => c.regiones[0]);
+      top.sort((a, b) => b[1] - a[1]);
+      return ["#est-sec", h24.length, `notas oficiales de <b>respuesta</b>${en} en 24 h (gob.pe)`,
+        top.length ? top.slice(0, 3).map(([k, n]) => `${esc(R ? k : regName(k))} (${n})`).join(" · ") : "ninguna nota de emergencia publicada", null]; })(),
     ["#serfor-sec", fuegos.length, `incendios forestales <b>activos</b>${en} (SERFOR)`, grande ? `el mayor: ${esc(grande.lugares[0])} · ${nf.format(grande.n)} detecciones` : "ninguno sin extinguir", fuegos.length ? "--fuego" : null],
     (() => { const o = Object.entries(marProvs("oleaje", V.snapshot)).filter(([p]) => !R || p.startsWith(R)), n = d3.max(o, ([, v]) => v.n);
       const a = o.find(([, v]) => v.n === n)?.[1].a, w = Object.entries(marProvs("viento", V.snapshot)).filter(([p]) => !R || p.startsWith(R));
@@ -1720,7 +1737,7 @@ $("#pq").addEventListener("input", () => D && filterPron());
 /* ── últimos datos recibidos (por fuente) ───────────────────────── */
 const SHORT = {senamhi_avisos: "SENAMHI avisos", senamhi_uv: "SENAMHI UV", senamhi_pronostico: "SENAMHI pronóstico", senamhi_hidro: "SENAMHI hidrología",
   indeci: "INDECI", indeci_fotos: "INDECI fotos", igp: "IGP sismos", serfor: "SERFOR incendios", ingemmet: "INGEMMET", enfen: "ENFEN", firms: "NASA FIRMS",
-  com_pnp: "PNP comunicados", com_provias: "PROVIAS notas", com_mtc: "MTC notas", com_mininter: "MININTER notas",
+  com_pnp: "PNP comunicados", com_provias: "PROVIAS notas", com_mtc: "MTC notas", com_mininter: "MININTER notas", gobpe_estado: "gob.pe Estado",
   provias: "PROVIAS vías", bomberos: "Bomberos", dhn_avisos: "DHN avisos", dhn_pronosticos: "DHN pronósticos", clima_openmeteo: "Open-Meteo lluvia", olas_openmeteo: "Open-Meteo olas", ana_obras: "ANA obras", indeci_recursos: "INDECI recursos", sinpad_historial: "SINPAD historial", declaratorias: "Estados de emergencia"};
 const LAT = {rows: [], counts: {}, more: false, next: null, req: 0};
 function writeHash() {
@@ -1919,6 +1936,58 @@ function renderDanos() {
   box.querySelectorAll(".devents button").forEach(b => b.onclick = () => openDetail({source: "indeci", kind: "item", key: b.dataset.key}));
 }
 
+/* ── respuesta del Estado: notas de emergencia de todo gob.pe ─────────────── */
+const estT = c => Date.parse(c.fecha) || 0;
+const estWhen = c => c.fecha ? fmtWhen(c.fecha.slice(0, 10), c.fecha.slice(11, 16)) : "—";
+const EST_TIPO = {nacional: "Nacional", regional: "Gobierno regional", municipal: "Municipalidad"};
+// Provincias de la capa: notas de las últimas 72 h. Una nota con provincias cuenta en cada una (hasta 4); la que solo
+// nombra una o dos regiones va a la capital de la primera (ubigeo RR01); las que enumeran más regiones no van al mapa.
+function estProvs() {
+  const desde = Date.parse(V.built.replace(" ", "T") + ":00-05:00") - 72 * 36e5, por = new Map();
+  for (const c of V.estado) {
+    if (estT(c) < desde) continue;
+    const ps = c.provincias.length ? c.provincias.slice(0, 4) : c.regiones.length && c.regiones.length <= 2 ? [c.regiones[0] + "01"] : [];
+    for (const p of ps) {
+      if (!V.provCentroids[p] || (state.region && !p.startsWith(state.region))) continue;
+      if (!por.has(p)) por.set(p, {prov: p, items: [], general: 0});
+      const x = por.get(p); x.items.push(c); if (!c.provincias.length) x.general++;
+    }
+  }
+  const nom = Object.fromEntries(V.geo.provs.features.map(f => [f.properties.id, f.properties.n]));
+  return [...por.values()].map(x => ({...x, nombre: nom[x.prov] || x.prov})).sort((a, b) => a.items.length - b.items.length);
+}
+let estF = "all", estTope = 12, estClave = "";
+function renderEstado() {
+  const C = V.estado || [], R = state.region;
+  const local = c => c.inst_tipo !== "nacional";
+  seg($("#est-filters"), [["all", `Todas ${C.length}`], ["nacional", `Nacionales ${C.filter(c => !local(c)).length}`], ["local", `Regionales y municipales ${C.filter(local).length}`]], estF, v => { estF = v; renderEstado(); });
+  const todas = C.filter(c => estF === "all" || (estF === "local") === local(c));
+  const clave = `${estF}|${R || ""}`;
+  if (clave !== estClave) { estClave = clave; estTope = 12; }
+  // Sin región elegida: cuántas notas tuvo cada región en 24 h y en la semana (clic: filtra todo el tablero)
+  const desde = Date.parse(V.built.replace(" ", "T") + ":00-05:00") - 864e5;
+  const regs = R ? [] : d3.rollups(C.filter(c => c.regiones[0]), v => [v.filter(c => estT(c) > desde).length, v.length], c => c.regiones[0]).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1]).slice(0, 8);
+  $("#est-regs").hidden = !regs.length;
+  $("#est-regs").innerHTML = regs.length ? `<span class="muted">Por región (24 h · 7 días):</span> ` + regs.map(([r, [d, w]]) => `<button type="button" data-reg="${r}">${esc(regName(r))} <b>${d}</b> · ${w}</button>`).join("") : "";
+  $("#est-regs").onclick = e => { const b = e.target.closest("[data-reg]"); if (b) setRegion(b.dataset.reg); };
+  const rows = todas.slice(0, estTope), boot = d3.min(C, c => c._first_seen) || 0;
+  $("#est").innerHTML = rows.map(c => {
+    const isNew = c._first_seen > boot + 120 && Date.now() / 1000 - c._first_seen < 3600;
+    return `<li><span class="hr">${estWhen(c)}</span><div>
+      <div class="inst">${esc(c.inst_nombre)}${c.inst_tipo !== "nacional" ? ` <span class="est-tipo">${EST_TIPO[c.inst_tipo]}</span>` : ""}${isNew ? ` <span class="new">nuevo</span>` : ""}</div>
+      <div class="ev"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.titulo)}</a></div>
+      <div class="est-lug">${c.lugar ? `<span>${esc(c.lugar)}</span>` : `<span class="muted">alcance nacional</span>`}${c.temas.map(t => `<span class="est-tema">${esc(t)}</span>`).join("")}</div>
+      ${c.resumen ? `<div class="d">${esc(c.resumen)}${c.resumen.length >= 240 ? "…" : ""}</div>` : ""}
+      <button type="button" class="linkish" data-ficha="${esc(c._key)}">Ver la ficha con el texto completo</button></div></li>`;
+  }).join("") || `<li class="muted">${R ? `Ninguna nota de emergencia de los últimos 7 días nombra a ${esc(regName(R))}.` : "Sin notas de emergencia en los últimos 7 días."}</li>`;
+  $("#est").onclick = e => { const b = e.target.closest("[data-ficha]"); if (b) openDetail({source: "gobpe_estado", kind: "nota", key: b.dataset.ficha}); };
+  const resto = todas.length - rows.length;
+  $("#est-more").hidden = resto <= 0;
+  $("#est-more").textContent = `Ver ${Math.min(12, resto)} más · ${rows.length} de ${todas.length}`;
+  $("#est-more").onclick = () => { estTope += 12; renderEstado(); };
+  $("#est-note").textContent = `Notas de ministerios, gobiernos regionales, municipalidades y programas publicadas en gob.pe en los últimos 7 días que hablan de un peligro (lluvias, huaicos, sismo, incendio…) o de la respuesta a uno: se eligen por palabras clave, así que puede colarse alguna que no corresponde. El lugar sale del nombre de la institución y de los distritos y provincias que nombra el texto. Son notas de prensa oficiales: cuentan lo que el Estado hizo o dispuso, no son reportes de daños. El colector lee el buscador de gob.pe cada 10 minutos.`;
+}
+
 /* ── comunicados gob.pe ─────────────────────────────────────────── */
 const INST = {pnp: "PNP", pvn: "PROVIAS", mtc: "MTC", mininter: "MININTER"};
 let comInst = "all";
@@ -1979,7 +2048,7 @@ function renderAll() {
   if (state.uvDay >= uvDays.length) state.uvDay = 0;
   renderRegionBar(); renderHealth(); renderThesis(); renderLayers(); renderMapAll();
   if (first && state.region) { const f = D.geo.deps.features.find(f => f.properties.id === state.region); if (f) zoomToFeature(f); }
-  renderEnfen(); renderAvisos(); renderIndeci(); renderDanos(); renderStrip(); renderComunicados(); renderSismos(); renderSerfor(); renderZonas(); renderVias(); renderMar(); renderObras(); renderDeclaratorias(); renderRecursos(); renderSinpad(); renderBomberos(); renderReportes(); renderPron();
+  renderEnfen(); renderAvisos(); renderIndeci(); renderDanos(); renderStrip(); renderEstado(); renderComunicados(); renderSismos(); renderSerfor(); renderZonas(); renderVias(); renderMar(); renderObras(); renderDeclaratorias(); renderRecursos(); renderSinpad(); renderBomberos(); renderReportes(); renderPron();
   $("#f-built").textContent = `Snapshot ${V.built} · armado en ${V.buildMs} ms`;
 }
 loadSnapshot().then(() => { lastSig = sigOf(H); loadLatest(); cargarReportes(); }).catch(() => { $("#conn").className = "conn off"; $("#conn").textContent = "Sin conexión con el colector"; });
@@ -2236,6 +2305,7 @@ function puntosDeCapa(id) {
   let ns = gPts.selectAll(`g[data-capa="${id}"] .pt`).nodes().filter(n => n.__ref && n.__ll);
   if (datosSoloVista) ns = ns.filter(n => { const [x, y] = P(n.__ll); return x >= 0 && x <= W && y >= 0 && y <= H_; });
   if (id.startsWith("sismos")) ns.reverse();       // los sismos se dibujan del más viejo al más nuevo: en la lista, primero lo último
+  if (id === "estado") ns.reverse();               // las notas por provincia se dibujan de menos a más: en la lista, primero la que más tiene
   return ns;
 }
 // Muestra del marcador tal como está en el mapa (misma forma, color y relleno), para reconocer cada fila de un vistazo.

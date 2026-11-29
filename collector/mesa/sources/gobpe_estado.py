@@ -286,3 +286,34 @@ def estado():
     total, nuevos = db.upsert_items(SOURCE, KIND, registros)
     emerg = sum(1 for r in registros.values() if r["emergencia"])
     return total, nuevos, (f"{nuevos} notas nuevas ({emerg} de emergencia) en {paginas} página(s) del buscador de gob.pe")
+
+
+# ── Para el tablero ───────────────────────────────────────────────────────────
+def lugar_texto(r):
+    """'Castilla, Veintiséis de Octubre (Piura)' · 'Paita (Piura)' · 'Piura, Tumbes' · ''"""
+    cat = {x["ubigeo"]: x for x in _catalogo()} if r.get("distritos") else {}
+    provs = geo.provinces()
+    regs = [geo.region_name(x) for x in r.get("regiones") or []]
+    if r.get("distritos"):
+        nombres = [cat[u]["distrito"] for u in r["distritos"] if u in cat]
+        nombres = list(dict.fromkeys(nombres))
+        txt = ", ".join(nombres[:4]) + (f" y {len(nombres) - 4} más" if len(nombres) > 4 else "")
+        return f"{txt} ({regs[0]})" if regs else txt
+    if r.get("provincias"):
+        nombres = [provs[p]["nombre"].title() for p in r["provincias"] if p in provs]
+        return f"{', '.join(nombres[:4])} ({regs[0]})" if regs else ", ".join(nombres[:4])
+    return ", ".join(regs[:4]) + (f" y {len(regs) - 4} regiones más" if len(regs) > 4 else "")
+
+
+def para_tablero(dias=7, tope=400):
+    """Notas de emergencia de los últimos `dias`, de la más nueva a la más vieja, con los campos que usa el tablero."""
+    desde = (datetime.datetime.now(LIMA) - datetime.timedelta(days=dias)).isoformat()
+    filas = [r for r in db.get_items(SOURCE, KIND, current_only=False) if r.get("emergencia") and (r.get("fecha") or "") >= desde]
+    filas.sort(key=lambda r: (r.get("fecha") or "", r["_first_seen"]), reverse=True)
+    out = []
+    for r in filas[:tope]:
+        out.append({"_key": r["_key"], "_first_seen": r["_first_seen"], "titulo": r["titulo"], "url": r["url"], "fecha": r["fecha"],
+                    "inst": r["inst_slug"], "inst_nombre": r["inst_nombre"], "inst_tipo": r["inst_tipo"], "imagen": r.get("imagen"),
+                    "resumen": (r.get("resumen") or "")[:240], "temas": r.get("temas") or [], "regiones": r.get("regiones") or [],
+                    "provincias": (r.get("provincias") or [])[:6], "nivel": r.get("nivel"), "lugar": lugar_texto(r)})
+    return out
