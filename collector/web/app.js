@@ -41,7 +41,7 @@ const verMas = (mostrados, total) => total > mostrados
   ? `<li class="mas"><button type="button" class="more" data-mas>Ver ${Math.min(POR_PAGINA, total - mostrados)} más · ${total} en total</button></li>` : "";
 
 /* ── filtro por región ──────────────────────────────────────────── */
-const REG_SECTIONS = ["mapa", "senamhi", "indeci-sec", "vias-sec", "mar-sec", "obras-sec", "dee-sec", "recursos-sec", "sinpad-sec", "bom-sec", "est-sec", "com-sec", "igp-sec", "serfor-sec", "ing-sec"];
+const REG_SECTIONS = ["mapa", "senamhi", "indeci-sec", "vias-sec", "mar-sec", "obras-sec", "dee-sec", "recursos-sec", "sinpad-sec", "bom-sec", "est-sec", "gal-sec", "com-sec", "igp-sec", "serfor-sec", "ing-sec"];
 const plural = (n, one, many) => `${nf.format(n)} ${n === 1 ? one : many}`;
 const regName = code => title(D?.regions?.find(r => r.id === code)?.n || "");
 function makeView() {
@@ -1510,7 +1510,7 @@ async function cargarReportes() {
     const r = await fetch("/api/reportes", {cache: "no-store"}); if (!r.ok) return;
     const l = await r.json(), firma = l.map(x => x._key + x.estado).join();
     if (firma === REP.firma) return;
-    REP.lista = l; REP.firma = firma; renderReportes(); if (D) { renderLayers(); renderPoints(); }
+    REP.lista = l; REP.firma = firma; renderReportes(); if (D) { renderLayers(); renderPoints(); renderGaleria(); }
   } catch { /* sin conexión: se reintenta en el próximo sondeo */ }
 }
 function renderReportes() {
@@ -1650,16 +1650,18 @@ function filterBomberos() {
 $("#bq").addEventListener("input", () => D && filterBomberos());
 $("#bom").addEventListener("click", e => { const tr = e.target.closest("tr[data-key]"); if (tr) openDetail({source: "bomberos", kind: "parte", key: tr.dataset.key}); });
 $("#bom").addEventListener("keydown", e => { const tr = e.target.closest("tr[data-key]"); if (tr && e.key === "Enter") openDetail({source: "bomberos", kind: "parte", key: tr.dataset.key}); });
+// Fotos de emergencias viales con el formato del visor (la tira de PROVIAS y la galería)
+const viaFotos = () => (D.viasFotos || []).filter(f => !state.region || f.reg === state.region).map(f => ({
+  url: f.url, caption: f.caption ? (f.caption === f.caption.toUpperCase() ? cap(f.caption) : f.caption) : cap(f.tipo), reg: f.reg, fecha: f.fecha ? fmtDay(f.fecha) : null, shotLabel: "Avance del",
+  meta: `${f.transito.replace("Tránsito ", "")} · ${f.ruta} · ${cap(f.sector)}`, ref: {source: "provias", kind: "emergencia", key: f.key},
+  credit: "Foto: PROVIAS Nacional — visor de emergencias viales", t: f.fecha ? Date.parse(f.fecha.slice(0, 10) + "T12:00:00-05:00") || 0 : 0}));
 function renderVias() {
   const vs = V.vias, n = c => vs.filter(v => v.transito_cod === c).length;
   $("#vias-cnt").innerHTML = VIA_T.map(([c, t]) => `<div><div class="big num" style="color:${viaColor(c)}">${n(c)}</div><p>tránsito ${t.toLowerCase()}</p></div>`).join("");
   const ev = D.viasEventos || [];
   $("#vias-ev").hidden = !ev.length;
   $("#vias-ev").textContent = ev.length ? `Evento activo según PROVIAS: ${ev.join(" · ")}` : "";
-  const VF = (D.viasFotos || []).filter(f => !state.region || f.reg === state.region).map(f => ({
-    url: f.url, caption: f.caption ? (f.caption === f.caption.toUpperCase() ? cap(f.caption) : f.caption) : cap(f.tipo), reg: f.reg, fecha: f.fecha ? fmtDay(f.fecha) : null, shotLabel: "Avance del",
-    meta: `${f.transito.replace("Tránsito ", "")} · ${f.ruta} · ${cap(f.sector)}`, ref: {source: "provias", kind: "emergencia", key: f.key},
-    credit: "Foto: PROVIAS Nacional — visor de emergencias viales"}));
+  const VF = viaFotos();
   $("#vias-strip").innerHTML = VF.map((f, i) => phHtml(f, i, {reg: !state.region})).join("")
     || `<p class="muted" style="margin:0">${state.region ? `Sin fotos de emergencias viales en ${esc(regName(state.region))}.` : "Aún no hay fotos: el colector las va revisando de a 40 emergencias cada 10 min."}</p>`;
   $("#vias-strip").onclick = e => { const b = e.target.closest(".ph"); if (b) openLightbox(VF, +b.dataset.i); };
@@ -1936,6 +1938,47 @@ function renderDanos() {
   box.querySelectorAll(".devents button").forEach(b => b.onclick = () => openDetail({source: "indeci", kind: "item", key: b.dataset.key}));
 }
 
+/* ── galería: las imágenes de todas las fuentes en un solo lugar ─────────────── */
+const GAL_SRC = [["indeci", "INDECI · fotos de campo"], ["provias", "PROVIAS · vías"], ["estado", "Respuesta del Estado"], ["comunicados", "Comunicados"], ["corresponsales", "Corresponsales"]];
+const GAL_N = Object.fromEntries(GAL_SRC);
+const GAL_PASO = 24;
+let galF = "all", galTope = GAL_PASO, galClave = "";
+function galFotos() {
+  const R = state.region, out = [];
+  const add = (src, f) => out.push({...f, src, meta: [GAL_N[src].split(" · ")[0], f.meta].filter(Boolean).join(" · ")});
+  for (const f of V.fotosDia || []) add("indeci", {...f, meta: [title(f.dpto || ""), f.tipo && f.num ? `${title(f.tipo)} N° ${f.num}` : ""].filter(Boolean).join(" · "),
+    t: f.tomada ? Date.parse(f.tomada + "T12:00:00-05:00") || 0 : (f.ts || 0) * 1000});
+  for (const f of viaFotos()) add("provias", f);
+  for (const c of V.estado || []) if (c.imagen) add("estado", estFoto(c));
+  for (const c of V.comunicados || []) if (c.imagen) add("comunicados", comFoto(c));
+  // Corresponsales: solo la foto, el tipo y el estado de verificación (nunca quién reporta ni su teléfono)
+  for (const r of REP.lista) if (r.archivo?.tipo?.startsWith("image/") && r.estado !== "descartado" && (!R || r.reg === R)) {
+    const est = r.estado === "verificado" ? "verificado" : "sin verificar";
+    add("corresponsales", {url: `/api/reportes/${encodeURIComponent(r.id)}/archivo`, caption: (r.descripcion || r.tipo_nombre || "").slice(0, 140), reg: r.reg,
+      meta: `${r.tipo_nombre || "Reporte"} · ${est}`, fecha: fmtTs(r._first_seen), shotLabel: "Recibido el", credit: `Foto enviada a la Mesa · reporte N° ${r.id}, ${est}`,
+      abrir: "Ver el reporte", ref: {source: "corresponsales", kind: "reporte", key: r._key}, t: r._first_seen * 1000});
+  }
+  // Una misma imagen puede llegar por dos vías (una nota de MTC está en sus comunicados y en el buscador de gob.pe)
+  const vistas = new Set();
+  return out.filter(f => f.url && !vistas.has(f.url) && vistas.add(f.url)).sort((a, b) => b.t - a.t);
+}
+function renderGaleria() {
+  if (!V) return;
+  const T = galFotos(), R = state.region;
+  seg($("#gal-f"), [["all", `Todas ${T.length}`], ...GAL_SRC.map(([k, l]) => [k, `${l} ${T.filter(f => f.src === k).length}`])], galF, v => { galF = v; renderGaleria(); });
+  const F = T.filter(f => galF === "all" || f.src === galF);
+  const clave = `${galF}|${R || ""}`;
+  if (clave !== galClave) { galClave = clave; galTope = GAL_PASO; }
+  $("#gal").innerHTML = F.slice(0, galTope).map((f, i) => phHtml(f, i, {reg: !R})).join("")
+    || `<p class="muted" style="margin:0">${R ? `Sin imágenes de ${esc(regName(R))} en esta fuente.` : "Sin imágenes en esta fuente."}</p>`;
+  $("#gal").onclick = e => { const b = e.target.closest(".ph"); if (b) openLightbox(F, +b.dataset.i); };
+  const resto = F.length - Math.min(galTope, F.length);
+  $("#gal-more").hidden = resto <= 0;
+  $("#gal-more").textContent = `Ver ${Math.min(GAL_PASO, resto)} más · ${Math.min(galTope, F.length)} de ${F.length}`;
+  $("#gal-more").onclick = () => { galTope += GAL_PASO; renderGaleria(); };
+  $("#gal-note").textContent = `Las imágenes que trae cada fuente, de la más reciente a la más antigua: fotos de campo de los reportes INDECI (${V.indeciWindowH} h), fotos de las emergencias viales de PROVIAS, imágenes de las notas oficiales de gob.pe (7 días) y de los comunicados (14 días), y fotos enviadas a la Mesa por corresponsales (sin las descartadas). Clic en una imagen para verla en grande, pasar a la siguiente con las flechas y abrir el registro del que viene.`;
+}
+
 /* ── respuesta del Estado: notas de emergencia de todo gob.pe ─────────────── */
 const estT = c => Date.parse(c.fecha) || 0;
 const estWhen = c => c.fecha ? fmtWhen(c.fecha.slice(0, 10), c.fecha.slice(11, 16)) : "—";
@@ -1956,6 +1999,9 @@ function estProvs() {
   const nom = Object.fromEntries(V.geo.provs.features.map(f => [f.properties.id, f.properties.n]));
   return [...por.values()].map(x => ({...x, nombre: nom[x.prov] || x.prov})).sort((a, b) => a.items.length - b.items.length);
 }
+const estFoto = c => ({url: c.imagen, caption: c.titulo, fecha: estWhen(c), shotLabel: "Publicada el", reg: c.regiones[0],
+  meta: [c.inst_nombre.split(" - ")[0], c.lugar].filter(Boolean).join(" · "), credit: `Imagen: ${c.inst_nombre} — gob.pe`, abrir: "Ver la nota",
+  ref: {source: "gobpe_estado", kind: "nota", key: c._key}, t: estT(c)});
 let estF = "all", estTope = 12, estClave = "";
 function renderEstado() {
   const C = V.estado || [], R = state.region;
@@ -1971,16 +2017,25 @@ function renderEstado() {
   $("#est-regs").innerHTML = regs.length ? `<span class="muted">Por región (24 h · 7 días):</span> ` + regs.map(([r, [d, w]]) => `<button type="button" data-reg="${r}">${esc(regName(r))} <b>${d}</b> · ${w}</button>`).join("") : "";
   $("#est-regs").onclick = e => { const b = e.target.closest("[data-reg]"); if (b) setRegion(b.dataset.reg); };
   const rows = todas.slice(0, estTope), boot = d3.min(C, c => c._first_seen) || 0;
+  // Tira de imágenes de las notas del filtro elegido: clic para verlas en grande y pasar de una nota a otra
+  const FE = todas.filter(c => c.imagen).map(estFoto), iFoto = Object.fromEntries(FE.map((f, i) => [f.ref.key, i]));
+  $("#est-fotos-w").hidden = !FE.length;
+  $("#est-fotos").innerHTML = FE.map((f, i) => phHtml(f, i, {reg: !R})).join("");
+  $("#est-fotos").onclick = e => { const b = e.target.closest(".ph"); if (b) openLightbox(FE, +b.dataset.i); };
+  $("#est-fotos-note").textContent = FE.length ? `${FE.length} imágenes, de la nota más reciente a la más antigua · clic para verlas en grande, pasar con las flechas y abrir la nota` : "";
   $("#est").innerHTML = rows.map(c => {
     const isNew = c._first_seen > boot + 120 && Date.now() / 1000 - c._first_seen < 3600;
-    return `<li><span class="hr">${estWhen(c)}</span><div>
+    return `<li class="${c.imagen ? "withimg" : ""}"><span class="hr">${estWhen(c)}</span>${c.imagen ? `<button type="button" class="cthumb" data-foto="${iFoto[c._key]}" aria-label="Ver la imagen en grande"><img src="${esc(c.imagen)}" alt="" loading="lazy"></button>` : ""}<div>
       <div class="inst">${esc(c.inst_nombre)}${c.inst_tipo !== "nacional" ? ` <span class="est-tipo">${EST_TIPO[c.inst_tipo]}</span>` : ""}${isNew ? ` <span class="new">nuevo</span>` : ""}</div>
       <div class="ev"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.titulo)}</a></div>
       <div class="est-lug">${c.lugar ? `<span>${esc(c.lugar)}</span>` : `<span class="muted">alcance nacional</span>`}${c.temas.map(t => `<span class="est-tema">${esc(t)}</span>`).join("")}</div>
       ${c.resumen ? `<div class="d">${esc(c.resumen)}${c.resumen.length >= 240 ? "…" : ""}</div>` : ""}
       <button type="button" class="linkish" data-ficha="${esc(c._key)}">Ver la ficha con el texto completo</button></div></li>`;
   }).join("") || `<li class="muted">${R ? `Ninguna nota de emergencia de los últimos 7 días nombra a ${esc(regName(R))}.` : "Sin notas de emergencia en los últimos 7 días."}</li>`;
-  $("#est").onclick = e => { const b = e.target.closest("[data-ficha]"); if (b) openDetail({source: "gobpe_estado", kind: "nota", key: b.dataset.ficha}); };
+  $("#est").onclick = e => {
+    const f = e.target.closest("[data-foto]"); if (f) return openLightbox(FE, +f.dataset.foto);
+    const b = e.target.closest("[data-ficha]"); if (b) openDetail({source: "gobpe_estado", kind: "nota", key: b.dataset.ficha});
+  };
   const resto = todas.length - rows.length;
   $("#est-more").hidden = resto <= 0;
   $("#est-more").textContent = `Ver ${Math.min(12, resto)} más · ${rows.length} de ${todas.length}`;
@@ -1989,6 +2044,9 @@ function renderEstado() {
 }
 
 /* ── comunicados gob.pe ─────────────────────────────────────────── */
+const comFoto = c => ({url: c.imagen, caption: c.titulo, fecha: c.fecha ? fmtDay(c.fecha) : c.fecha_texto, shotLabel: "Publicado el", reg: c.regs?.[0],
+  meta: c.inst_nombre, credit: `Imagen: ${c.inst_nombre} — gob.pe`, abrir: "Ver el comunicado", ref: {source: c.source || "com_" + c.inst, kind: "noticia", key: c._key},
+  t: c.fecha ? Date.parse(c.fecha.slice(0, 10) + "T12:00:00-05:00") || 0 : 0});
 const INST = {pnp: "PNP", pvn: "PROVIAS", mtc: "MTC", mininter: "MININTER"};
 let comInst = "all";
 const COM_PASO = 10;              // comunicados visibles de entrada y por cada "Ver más"
@@ -2003,8 +2061,7 @@ function renderComunicados() {
   const rows = todas.slice(0, comTope);
   const boot = d3.min(C, c => c._first_seen) || 0;   // el primer lote leído no cuenta como "nuevo"
   // Tira de imágenes de los comunicados (los del filtro elegido): se recorren una tras otra en grande, como las fotos de campo
-  const FC = todas.filter(c => c.imagen).map(c => ({url: c.imagen, caption: c.titulo, fecha: c.fecha ? fmtDay(c.fecha) : c.fecha_texto, shotLabel: "Publicado el",
-    meta: c.inst_nombre, credit: `Imagen: ${c.inst_nombre} — gob.pe`, abrir: "Ver el comunicado", ref: {source: c.source || "com_" + c.inst, kind: "noticia", key: c._key}}));
+  const FC = todas.filter(c => c.imagen).map(comFoto);
   $("#com-fotos-w").hidden = !FC.length;
   $("#com-fotos").innerHTML = FC.map((f, i) => phHtml(f, i)).join("");
   $("#com-fotos").onclick = e => { const b = e.target.closest(".ph"); if (b) openLightbox(FC, +b.dataset.i); };
@@ -2048,7 +2105,7 @@ function renderAll() {
   if (state.uvDay >= uvDays.length) state.uvDay = 0;
   renderRegionBar(); renderHealth(); renderThesis(); renderLayers(); renderMapAll();
   if (first && state.region) { const f = D.geo.deps.features.find(f => f.properties.id === state.region); if (f) zoomToFeature(f); }
-  renderEnfen(); renderAvisos(); renderIndeci(); renderDanos(); renderStrip(); renderEstado(); renderComunicados(); renderSismos(); renderSerfor(); renderZonas(); renderVias(); renderMar(); renderObras(); renderDeclaratorias(); renderRecursos(); renderSinpad(); renderBomberos(); renderReportes(); renderPron();
+  renderEnfen(); renderAvisos(); renderIndeci(); renderDanos(); renderStrip(); renderEstado(); renderGaleria(); renderComunicados(); renderSismos(); renderSerfor(); renderZonas(); renderVias(); renderMar(); renderObras(); renderDeclaratorias(); renderRecursos(); renderSinpad(); renderBomberos(); renderReportes(); renderPron();
   $("#f-built").textContent = `Snapshot ${V.built} · armado en ${V.buildMs} ms`;
 }
 loadSnapshot().then(() => { lastSig = sigOf(H); loadLatest(); cargarReportes(); }).catch(() => { $("#conn").className = "conn off"; $("#conn").textContent = "Sin conexión con el colector"; });

@@ -584,6 +584,9 @@ li.mas{list-style:none;border:0!important;background:none!important;padding:0!im
 .strip-panel{margin-bottom:22px}
 .strip-head{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between}
 .strip-head .note{margin:0}
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:10px}
+.gal-grid .ph img{height:150px}
+.gal-grid .ph .cap b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,340px);gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
 .ph{all:unset;cursor:pointer;display:block;position:relative;scroll-snap-align:start;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
 .ph img{display:block;width:100%;height:200px;object-fit:cover;transition:transform .25s}
@@ -739,6 +742,7 @@ main.wrap section{scroll-margin-top:var(--barH,112px)}   /* la barra fija no deb
     <a href="/incendios" class="nav-out nav-inc">Historial de incendios ↗</a>
     <a href="/danos" class="nav-out nav-dan">Historial de daños ↗</a>
     <a href="#latest-sec">Últimos datos</a>
+    <a href="#gal-sec">Galería</a>
     <a href="#enfen-sec">El Niño</a>
     <a href="#senamhi">SENAMHI</a>
     <a href="#vias-sec">Vías (PROVIAS)</a>
@@ -833,6 +837,11 @@ main.wrap section{scroll-margin-top:var(--barH,112px)}   /* la barra fija no deb
       <ol class="latest" id="latest"></ol>
       <button type="button" class="more" id="lat-more" hidden>Cargar más antiguos</button>
     </div>
+  </section>
+  <section id="gal-sec">
+    <div class="sec-head"><div><p class="eyebrow">Todas las fuentes</p><h2>Galería</h2></div><span class="src">INDECI · PROVIAS · gob.pe · corresponsales</span></div>
+    <div class="panel"><div class="filters" id="gal-f"></div><div class="gal-grid" id="gal"></div>
+      <button type="button" class="more" id="gal-more" hidden></button><p class="note" id="gal-note"></p></div>
   </section>
 
 
@@ -974,6 +983,7 @@ main.wrap section{scroll-margin-top:var(--barH,112px)}   /* la barra fija no deb
   <section id="est-sec">
     <div class="sec-head"><div><p class="eyebrow">gob.pe · ministerios, gobiernos regionales y municipalidades</p><h2>Respuesta del Estado</h2></div><span class="src">gob.pe/busquedas (notas, por fecha)</span></div>
     <div class="panel"><div class="filters" id="est-filters"></div><p class="est-regs" id="est-regs" hidden></p>
+      <div class="com-fotos" id="est-fotos-w" hidden><div class="strip-head"><h3>Imágenes de las notas</h3><span class="note" id="est-fotos-note"></span></div><div class="strip" id="est-fotos"></div></div>
       <ul class="feed com est" id="est"></ul><button type="button" class="more" id="est-more" hidden></button><p class="note" id="est-note"></p></div>
   </section>
   <section id="com-sec">
