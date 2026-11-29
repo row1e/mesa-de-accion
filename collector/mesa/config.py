@@ -79,6 +79,7 @@ INTERVALS = {
     "bomberos": 15 * 60,         # lista de las últimas 24 horas del CGBVP (no se pierde nada; bloquea si se consulta seguido)
     "provias_fotos": 30 * 60,    # cronología y fotos, hasta 40 emergencias por turno (era lo que más consultas hacía)
     "com_pnp": 30 * 60, "com_mtc": 30 * 60, "com_mininter": 30 * 60,   # gob.pe, una fuente por institución
+    "gobpe_estado": 10 * 60,     # buscador de gob.pe: ~120-340 notas al día de todo el Estado; casi siempre basta 1 página
     "com_provias": 60 * 60,      # PROVIAS publica ~1 nota cada día
     "indeci_fotos": 10 * 60,     # procesa los PDF que deja indeci
     "respaldo": 24 * 3600,       # copia diaria de data/ (mesa/backup.py)

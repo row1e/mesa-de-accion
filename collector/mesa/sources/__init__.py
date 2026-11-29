@@ -1,5 +1,5 @@
 """Registro de fuentes: id → (función, etiqueta, institución, acceso, nivel geográfico, qué había en la hoja)."""
-from . import ana, bomberos, clima, declaratorias, dhn, gobpe, indeci_geo, midis, others, senamhi
+from . import ana, bomberos, clima, declaratorias, dhn, gobpe, gobpe_estado, indeci_geo, midis, others, senamhi
 
 SOURCES = {
     "senamhi_avisos": dict(fn=senamhi.avisos, org="SENAMHI", name="Avisos meteorológicos", via="HTML + WFS GeoServer",
@@ -32,6 +32,9 @@ SOURCES = {
                     sheet="No existía"),
     "com_mininter": dict(fn=gobpe.noticias("mininter"), org="MININTER", name="Notas de prensa MININTER", via="gob.pe JSON",
                          geo="Sin ubicación (texto)", sheet="No existía"),
+    "gobpe_estado": dict(fn=gobpe_estado.estado, org="gob.pe · todo el Estado", name="Notas oficiales (ministerios, regiones, municipios)",
+                         via="Buscador de gob.pe (JSON + RSS, no documentado)", geo="Institución y texto → región, provincia, distrito",
+                         sheet="No existía"),
     "midis": dict(fn=midis.catalogo, org="MIDIS · REDInforma", name="Catálogo de distritos (contexto social)",
                   via="JSON no documentado (el mismo que usa el sitio)", geo="Distrito (ubigeo de 6 dígitos)",
                   sheet="No existía"),
