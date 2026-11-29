@@ -885,6 +885,23 @@ function openDetail(ref, fresh = false) {
 }
 const fmtVal = v => v == null || v === "" ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
 const isUrl = v => typeof v === "string" && /^https?:\/\//.test(v);
+// Texto de una nota en bloques (lead, subtítulos, párrafos, viñetas, pie): títulos y listas en vez de un solo párrafo.
+// Todo pasa por esc(); solo **…** (lo que la nota tenía en negrita) vuelve a ser <b>.
+const negrita = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+function bloquesHtml(B) {
+  let h = "", enLista = false;
+  for (const b of B) {
+    if (b.t === "li") {
+      if (!enLista) { h += "<ul>"; enLista = true; }
+      h += `<li${b.n ? ` class="n"` : ""}>${b.n ? `<b>${esc(b.n)}</b> ` : ""}${negrita(b.x)}</li>`;
+      continue;
+    }
+    if (enLista) { h += "</ul>"; enLista = false; }
+    h += b.t === "lead" ? `<p class="lead">${negrita(b.x)}</p>` : b.t === "h" ? `<h4>${esc(b.x)}</h4>`
+      : b.t === "pie" ? `<p class="pie">${esc(b.x)}</p>` : `<p>${negrita(b.x)}</p>`;
+  }
+  return h + (enLista ? "</ul>" : "");
+}
 function renderDetail(d) {
   const fields = Object.entries(d.fields || {});
   $("#detail").innerHTML = `
@@ -895,7 +912,7 @@ function renderDetail(d) {
     ${d.links?.length ? `<div class="links">${d.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</div>` : ""}
     ${iaBox({source: d.source, kind: d.kind, key: d.key})}
     <dl>${(d.facts || []).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(fmtVal(v))}</dd>`).join("")}</dl>
-    ${d.text ? `<div class="body">${esc(d.text)}</div>` : ""}
+    ${d.bloques?.length ? `<div class="body bl">${bloquesHtml(d.bloques)}</div>` : d.text ? `<div class="body">${esc(d.text)}</div>` : ""}
     ${d.fotos?.length ? `<div><div class="gal">${d.fotos.map((f, i) => phHtml(f, i)).join("")}</div><p class="credit">${d.fotos.length} foto${d.fotos.length > 1 ? "s" : ""} del anexo fotográfico del reporte · Crédito: INDECI / COER</p></div>` : ""}
     ${d.mapa ? `<div class="mapa"><button type="button" class="ph" data-mapa><img src="${esc(d.mapa.url)}" alt="Mapa de ubicación" loading="lazy"></button><span>Mapa de ubicación del reporte. ${esc(d.mapa.nota)}</span></div>` : ""}
     ${d.sat ? `<div class="satbox" id="satbox"></div>` : ""}
@@ -2086,7 +2103,7 @@ function renderComunicados() {
     dt.dataset.loaded = "1";
     fetch(`/api/detail?source=${encodeURIComponent(dt.dataset.src)}&kind=noticia&key=${encodeURIComponent(dt.dataset.key)}`).then(r => r.json()).then(d => {
       const pdfs = (d.links || []).filter(l => /PDF/.test(l.label));
-      dt.querySelector(".txt").innerHTML = (d.text ? esc(d.text) : `<span class="muted">${esc(d.error || "La publicación no tiene texto adicional.")}</span>`)
+      dt.querySelector(".txt").innerHTML = (d.bloques?.length ? `<div class="bl">${bloquesHtml(d.bloques)}</div>` : d.text ? esc(d.text) : `<span class="muted">${esc(d.error || "La publicación no tiene texto adicional.")}</span>`)
         + (pdfs.length ? `<p>${pdfs.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join(" · ")}</p>` : "");
     }).catch(() => { dt.querySelector(".txt").textContent = "El colector no respondió."; });
   }));

@@ -102,18 +102,89 @@ def _aviso(item):
     return {"text": body[:3000].strip() or None}
 
 
+_FECHA_LINEA = re.compile(r"^\d{1,2} de \w+ de \d{4}\s*-\s*\d{1,2}:\d{2}\s*[ap]\.?\s*m\.?$", re.I)
+_DATALINE = re.compile(r"^[A-ZÁÉÍÓÚÑ][\w .áéíóúñ-]{1,40}, \d{1,2} de \w+ (de|del) \d{4}\.?$")
+_VIÑETA = re.compile(r"^\s*(?:[•·▪▫◦●○■□►▶➤➢➡→✅✔✓☑🔹🔸🔺🔻📌📍👉\-–—*]|\d{1,2}[.)])\s+")
+GOBPE_V = 2    # versión del formato de la ficha (bloques); una ficha cacheada de otra versión se vuelve a pedir
+
+
+def _txt(h):
+    """Texto de un trozo de HTML; lo que estaba en negrita queda entre ** (la ficha lo vuelve a poner en negrita)."""
+    h = re.sub(r"<(strong|b)\b[^>]*>(.*?)</\1>", lambda m: f"**{m.group(2)}**" if _clean(m.group(2)) else " ", h, flags=re.S | re.I)
+    t = _clean(h)
+    t = re.sub(r"\*\*\s*\*\*", " ", t)                       # dos negritas pegadas
+    t = re.sub(r"\*\*(.+?)\*\*", lambda m: f" **{m.group(1).strip()}** ", t)   # los espacios de la negrita, afuera
+    t = re.sub(r"\s+([,.;:)])", r"\1", re.sub(r"\s+", " ", t))
+    return t.strip()
+
+
+def _bloques(h):
+    """HTML del cuerpo de una nota de gob.pe → [{t: h|p|li, x: texto}] en orden."""
+    h = re.sub(r"<(script|style|figure|iframe)\b.*?</\1>", " ", h, flags=re.S | re.I)
+    h = re.sub(r"<img\b[^>]*>", " ", h, flags=re.I)
+    h = re.sub(r"<h[1-6]\b[^>]*>(.*?)</h[1-6]>", lambda m: f"\n\n\x01H{m.group(1)}\n\n", h, flags=re.S | re.I)
+    h = re.sub(r"<li\b[^>]*>(.*?)</li>", lambda m: f"\n\n\x01L{m.group(1)}\n\n", h, flags=re.S | re.I)
+    h = re.sub(r"<br\s*/?>\s*(?:&nbsp;|\s)*<br\s*/?>", "\n\n", h, flags=re.I)
+    h = re.sub(r"</(p|div|ul|ol|blockquote|tr|table)>|<(p|div|ul|ol|blockquote)\b[^>]*>", "\n\n", h, flags=re.I)
+    h = re.sub(r"<br\s*/?>", "\n", h, flags=re.I)
+    out = []
+    for trozo in re.split(r"\n\s*\n", h):
+        marca = trozo.strip()[:2]
+        lineas = [trozo.strip()[2:]] if marca in ("\x01H", "\x01L") else trozo.split("\n")
+        for ln in lineas:
+            x = _txt(ln)
+            if not x or _FECHA_LINEA.match(x.replace("**", "")):
+                continue
+            vin = _VIÑETA.match(x)
+            if marca == "\x01H":
+                out.append({"t": "h", "x": x.replace("**", "")})
+            elif _DATALINE.match(x.replace("**", "")):
+                out.append({"t": "pie", "x": x.replace("**", "")})            # "Lima, 28 de noviembre de 2026"
+            elif marca == "\x01L" or vin:
+                b = {"t": "li", "x": _VIÑETA.sub("", x)}
+                if vin and vin.group(0).strip()[:1].isdigit():
+                    b["n"] = vin.group(0).strip()                              # lista numerada: se conserva el número
+                out.append(b)
+            elif x.startswith("**") and x.endswith("**") and x.count("**") == 2 and len(x) <= 110 and not x.rstrip("*").endswith("."):
+                out.append({"t": "h", "x": x.strip("*").strip().rstrip(":")})   # párrafo entero en negrita y corto: subtítulo
+            elif len(x) <= 70 and re.search(r"[A-ZÁÉÍÓÚÑ]{3}", x) and x.replace("**", "") == x.replace("**", "").upper() and not x.endswith("."):
+                out.append({"t": "h", "x": x.replace("**", "").rstrip(":")})   # SUBTÍTULO EN MAYÚSCULAS (la ficha los pone todos así)
+            else:
+                out.append({"t": "p", "x": x})
+    # firma de la oficina de prensa al final ("Subdirección de Comunicación Social", "Lima, 29 de noviembre"): pie chico
+    k = len(out)
+    while k > 1 and out[k - 1]["t"] == "pie":
+        k -= 1
+    while k > 1 and out[k - 1]["t"] == "p" and len(out[k - 1]["x"]) <= 80 and not re.search(r"[.!?:]$", out[k - 1]["x"]):
+        k -= 1
+    for b in out[k:]:
+        b["t"] = "pie"
+    return out
+
+
 def _gobpe(item):
     page = fetch_text(item.get("source") or "com_pnp", item["url"], name="noticia.html")
     body = re.sub(r"<script.*?</script>|<style.*?</style>", "", page.split("</head>")[-1], flags=re.S)
-    m = re.search(r'class="description institution-document__abstract"(.*?)class="row social-utils', body, re.S) \
-        or re.search(r'class="body"(.*?)social-utils', body, re.S)
-    text = _clean("<x " + m.group(1)) if m else None
-    if text:
-        text = re.sub(r"^[^>]*>\s*", "", text)
+    abst = re.search(r'class="description institution-document__abstract"[^>]*>(.*?)</div>', body, re.S)
+    cont = re.search(r'class="description feed-content"[^>]*>(.*?)</section>', body, re.S)
+    if cont:
+        bloques = ([{"t": "lead", "x": _txt(abst.group(1))}] if abst and _txt(abst.group(1)) else []) + _bloques(cont.group(1))
+    else:   # otro diseño de página: el bloque de siempre, dividido en párrafos
+        m = re.search(r'class="description institution-document__abstract"(.*?)class="row social-utils', body, re.S) \
+            or re.search(r'class="body"(.*?)social-utils', body, re.S)
+        bloques = _bloques("<x " + m.group(1)) if m else []
+    text = "\n\n".join(("• " if b["t"] == "li" else "") + b["x"].replace("**", "") for b in bloques) or None
     imgs = re.findall(r'<img[^>]+src="(https://cdn\.www\.gob\.pe/uploads/[^"]+)"', body)
     pdfs = sorted(set(re.findall(r'href="(https://cdn\.www\.gob\.pe/uploads/document/file/[^"]+\.pdf[^"]*)"', body)))
-    return {"text": text[:6000] if text else None, "images": [{"label": "Imagen", "url": u} for u in dict.fromkeys(imgs)][:4],
-            "links": [{"label": "Documento adjunto (PDF)", "url": u} for u in pdfs]}
+    # enlaces que la nota cita en el texto ("ingrese aquí" → la planilla de distritos), con su texto como etiqueta
+    citados = []
+    for href, t in re.findall(r'<a\b[^>]*href="(https?://[^"]+)"[^>]*>(.*?)</a>', cont.group(1) if cont else "", re.S):
+        href, t = html.unescape(href), _clean(t)
+        if href not in pdfs and href not in [c["url"] for c in citados]:
+            citados.append({"label": f"Enlace citado en la nota: {t[:60] or 'abrir'}", "url": href})
+    return {"_v": GOBPE_V, "text": text[:6000] if text else None, "bloques": bloques[:120],
+            "images": [{"label": "Imagen", "url": u} for u in dict.fromkeys(imgs)][:4],
+            "links": [{"label": "Documento adjunto (PDF)", "url": u} for u in pdfs] + citados[:6]}
 
 
 # ── fichas por tipo ────────────────────────────────────────────────────────────
@@ -125,6 +196,8 @@ def build(source, kind, key, fresh=False):
     extra, fetched_at = ({}, None)
     if ttl:
         extra, fetched_at = db.detail_get(source, kind, key, 0 if fresh else ttl)
+        if extra is not None and ENRICH[(source, kind)] in _GOBPE_FN and extra.get("_v") != GOBPE_V:
+            extra = None          # ficha de gob.pe guardada con el formato anterior (sin bloques): se vuelve a leer
         if extra is None:
             try:
                 extra = ENRICH[(source, kind)](item)
@@ -137,6 +210,7 @@ def build(source, kind, key, fresh=False):
               "last_seen": item["_last_seen"], "current": bool(item["_current"]), "error": (extra or {}).get("error")})
     d.setdefault("images", (extra or {}).get("images", []))
     d.setdefault("text", (extra or {}).get("text"))
+    d.setdefault("bloques", (extra or {}).get("bloques"))
     d.setdefault("pdf_text", (extra or {}).get("pdf_text"))
     d.setdefault("fotos", (extra or {}).get("fotos", []))
     d.setdefault("mapa", (extra or {}).get("mapa"))
@@ -572,6 +646,7 @@ ENRICH = {
     ("ingemmet", "zona_alerta"): _arc(f"{GEOCATMIN}/SERV_PERU_ALERTA/MapServer/0", lambda it: it["_key"].split("-")[-1]),
     ("provias", "emergencia"): _provias, ("bomberos", "parte"): _bomberos,
 }
+_GOBPE_FN = {fn for (sid, k), fn in ENRICH.items() if sid.startswith("com_") or sid == "gobpe_estado"}
 FORMAT = {
     ("enfen", "comunicado"): _f_enfen,
     **{(sid, "noticia"): _f_noticia for sid in ("com_pnp", "com_provias", "com_mtc", "com_mininter")},
