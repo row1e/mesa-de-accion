@@ -1,5 +1,6 @@
 """SENAMHI: avisos meteorológicos (+ nivel por provincia), UV por provincia, pronóstico por ciudad, avisos hidrológicos."""
 import html
+import json
 import re
 
 from .. import db, geo
@@ -28,9 +29,31 @@ def _aviso_provincias(nro, mapa, anio):
     return grab("DEPARTAMENTOS DE POSIBLE AFECTACIÓN:", "PROVINCIAS DE POSIBLE"), grab("PROVINCIAS DE POSIBLE AFECTACIÓN:", "DESCARGAR")
 
 
+def _avisos_js(page):
+    """Desde el 28-11-2026 la tabla llega vacía y la llena DataTables con `var AVMET_FILAS = [[...], ...]`. Cada fila:
+    [estado ("v" vigente, "e" emitido, "" vencido), id del enlace, año, título, nro, emisión, inicio, fin, horas, nivel]."""
+    m = re.search(r"var\s+AVMET_FILAS\s*=\s*(\[.*?\]);\s*\n", page, re.S)
+    if not m:
+        return {}
+    etiquetas = {"2": "AMARILLO", "3": "NARANJA", "4": "ROJO"}   # lo mismo que traía la tabla; se toma de la página si está
+    mn = re.search(r"var\s+AVMET_NIVELES\s*=\s*(\{.*?\});", page)
+    if mn:
+        etiquetas |= {k: v.get("etiqueta", "") for k, v in json.loads(mn.group(1)).items()}
+    rows = {}
+    for f in json.loads(m.group(1)):
+        est, bid, anio, titulo, nro, emision, inicio, fin, horas, nivel = f[:10]
+        pag = "aviso-meteorologico-vigente" if est else "aviso-meteorologico-detalle"
+        rows[f"{anio}-{int(nro)}"] = {"nro": int(nro), "anio": int(anio), "estado": {"v": "vigente", "e": "emitido"}.get(est, "vencido"),
+                                     "titulo": str(titulo).strip(), "emision": emision, "inicio": inicio, "fin": fin,
+                                     "duracion": f"{horas} Hrs." if horas not in ("", None) else "",
+                                     "nivel": etiquetas.get(str(nivel), str(nivel)),
+                                     "link": f"{BASE}/?p={pag}&a={anio}&b={bid}&c=00&d=SENA"}
+    return rows
+
+
 def avisos():
     page = fetch_text("senamhi_avisos", f"{BASE}/?p=aviso-meteorologico", name="avisos.html")
-    rows = {}
+    rows = _avisos_js(page)
     for row in re.findall(r"<tr>\s*<td.*?</tr>", page, re.S):
         tds = [_strip(t) for t in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
         # Las filas recientes traen "360 (emitido)"; las antiguas solo el número.
