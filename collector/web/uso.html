@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uso de la plataforma · Mesa de Acción</title>
+<meta name="robots" content="noindex">
+<script>try { const t = localStorage.getItem("mesa.tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch { /* tema del sistema */ }</script>
+<!--MARCA-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#F3F3EF; --surface:#FFFFFF; --surface-2:#F8F8F5; --ink:#15140F; --ink-2:#4A4840; --ink-3:#7C796E;
+  --line:#DCDBD3; --line-2:#EAE9E3; --brand:#FFD100; --brand-ink:#15140F; --bar:#3559D6; --bar-2:#9DB0EC;
+  --f-display:"Archivo","Helvetica Neue",Arial,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#121210; --surface:#1B1A17; --surface-2:#22211D; --ink:#F1F0EA; --ink-2:#C4C2B8; --ink-3:#8F8C81;
+    --line:#35342E; --line-2:#2A2925; --bar:#7B98FF; --bar-2:#3A4C8C;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#121210; --surface:#1B1A17; --surface-2:#22211D; --ink:#F1F0EA; --ink-2:#C4C2B8; --ink-3:#8F8C81;
+  --line:#35342E; --line-2:#2A2925; --bar:#7B98FF; --bar-2:#3A4C8C;
+}
+:root[data-marca="irtp"]{--brand:#C1002D; --brand-ink:#FFFFFF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 15px/1.5 var(--f-display);-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.marca-logo{height:40px;width:auto;display:block}
+header h1{margin:0;font-size:22px;font-weight:750;letter-spacing:-.01em}
+header a{margin-left:auto;color:var(--ink-2);font-size:14px}
+main{max-width:1180px;margin:0 auto;padding:20px 24px 48px}
+.lede{color:var(--ink-2);max-width:80ch;margin:0 0 16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:18px}
+.seg button{font:inherit;font-size:13px;padding:6px 14px;border:0;background:var(--surface);color:var(--ink-2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi .n{font-size:30px;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi p{margin:4px 0 0;font-size:13px;color:var(--ink-2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px;min-width:0}
+.panel h2{margin:0 0 4px;font-size:16px;font-weight:700}
+.panel .sub{margin:0 0 10px;font-size:12.5px;color:var(--ink-3)}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:600;color:var(--ink-3);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line-2);white-space:nowrap}
+td.num,th.num{text-align:right}
+td.barc{width:40%;min-width:120px}
+.bar{height:10px;border-radius:0 3px 3px 0;background:var(--bar);min-width:1px}
+.bar.b2{background:var(--bar-2)}
+.hours{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;align-items:end;height:120px;margin-top:6px}
+.hours div{background:var(--bar);border-radius:3px 3px 0 0;min-height:1px;position:relative}
+.hours div:hover{outline:2px solid var(--ink)}
+.hlab{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;font-size:10.5px;color:var(--ink-3);text-align:center;margin-top:3px}
+.note{font-size:12.5px;color:var(--ink-3);max-width:90ch}
+.muted{color:var(--ink-3)}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;padding:4px 8px;border-radius:4px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header><!--MARCA-LOGO--><h1>Uso de la plataforma</h1><a href="/">← Volver al tablero</a></header>
+<main>
+  <p class="lede">Cuántas personas abren la Mesa, con qué usuario y qué miran. Lo anota el propio colector en su base, sin servicios externos: no se guarda la IP de nadie y quien envía un reporte desde el formulario público no se identifica de ninguna forma. Solo lo ven los usuarios administradores.</p>
+  <div class="seg" id="per" role="group" aria-label="Período"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="panel"><h2>Por día</h2><p class="sub">Navegadores distintos (un navegador por día: no sigue a nadie de un día al otro), cargas del tablero, minutos con el tablero abierto (incluye pestañas en segundo plano), fichas abiertas y reportes recibidos.</p><div class="wrap"><table id="dias"></table></div></div>
+  <div class="panel"><h2>Por usuario</h2><p class="sub">El usuario con que se entró al tablero. Varias personas pueden compartir un usuario: los navegadores distintos dan una idea de cuántas son.</p><div class="wrap"><table id="usuarios"></table></div></div>
+  <div class="grid2">
+    <div class="panel"><h2>Qué fichas abren</h2><p class="sub">Fichas de registros abiertas, por fuente.</p><div class="wrap"><table id="fuentes"></table></div></div>
+    <div class="panel"><h2>A qué hora</h2><p class="sub">Cargas del tablero por hora del día (hora de Lima).</p><div class="hours" id="horas"></div><div class="hlab" id="hlab"></div>
+      <h2 style="margin-top:16px">Qué páginas</h2><div class="wrap"><table id="paginas"></table></div></div>
+  </div>
+  <p class="note" id="nota"></p>
+</main>
+<div class="tip" id="tip"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+const nf = new Intl.NumberFormat("es-PE");
+const DOW = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MON = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
+const dia = iso => { const d = new Date(iso + "T12:00:00"); return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
+const horas = m => m < 60 ? `${m} min` : `${nf.format(Math.floor(m / 60))} h ${String(m % 60).padStart(2, "0")}`;
+const FUENTE = {indeci: "INDECI", gobpe_estado: "Respuesta del Estado (gob.pe)", provias: "PROVIAS", bomberos: "Bomberos", senamhi_avisos: "SENAMHI avisos",
+  senamhi_hidro: "SENAMHI hidrológicos", igp: "Sismos IGP", serfor: "Incendios SERFOR", ingemmet: "INGEMMET", corresponsales: "Corresponsales",
+  com_pnp: "Comunicados PNP", com_mtc: "Comunicados MTC", com_mininter: "Comunicados MININTER", com_provias: "Comunicados PROVIAS",
+  declaratorias: "Estados de emergencia", ana_obras: "Obras ANA", indeci_recursos: "Recursos INDECI", dhn_avisos: "DHN avisos", enfen: "ENFEN", firms: "NASA FIRMS"};
+let periodo = 30;
+const bar = (v, max, cls = "") => `<div class="bar ${cls}" style="width:${max ? Math.max(.5, v / max * 100) : 0}%"></div>`;
+async function cargar() {
+  $("#per").innerHTML = [[7, "7 días"], [30, "30 días"], [90, "90 días"]].map(([d, t]) => `<button type="button" data-d="${d}" aria-pressed="${d === periodo}">${t}</button>`).join("");
+  const r = await fetch(`/api/uso?dias=${periodo}`, {cache: "no-store"});
+  if (!r.ok) { $("#kpis").innerHTML = `<p class="muted">No se pudo leer el uso (${r.status}).</p>`; return; }
+  const U = await r.json(), D = U.por_dia, sum = k => D.reduce((a, d) => a + (d[k] || 0), 0);
+  const activos = D.filter(d => d.visitantes).length;
+  $("#kpis").innerHTML = [
+    [nf.format(activos ? Math.round(sum("visitantes") / activos * 10) / 10 : 0), `navegadores por día, en promedio (${activos === 1 ? "en el único día" : `en los ${activos} días`} con uso)`],
+    [nf.format(sum("pagina")), "cargas del tablero"],
+    [horas(sum("minutos")), "con el tablero abierto, sumando todos"],
+    [nf.format(sum("detalle")), "fichas abiertas"],
+    [nf.format(U.por_usuario.filter(u => u.usuario !== "(sin usuario)").length), "usuarios que entraron"],
+    [nf.format(sum("reporte_enviado")), `reportes recibidos · ${nf.format(sum("reportar_visita"))} visitas al formulario`],
+  ].map(([n, t]) => `<div class="kpi"><div class="n">${n}</div><p>${t}</p></div>`).join("");
+  const filas = D.filter(d => !U.registro_desde || d.dia >= U.registro_desde).reverse(), mx = Math.max(...D.map(d => d.visitantes), 1);
+  $("#dias").innerHTML = `<tr><th>Día</th><th class="num">Navegadores</th><th></th><th class="num">Cargas</th><th class="num">Tiempo abierto</th><th class="num">Fichas</th><th class="num">PDF</th><th class="num">Refrescos</th><th class="num">Revisiones</th><th class="num">Reportes</th></tr>`
+    + filas.map(d => `<tr><td>${dia(d.dia)}</td><td class="num">${d.visitantes || "·"}</td><td class="barc">${d.visitantes ? bar(d.visitantes, mx) : ""}</td><td class="num">${d.pagina || "·"}</td><td class="num">${d.minutos ? horas(d.minutos) : "·"}</td><td class="num">${d.detalle || "·"}</td><td class="num">${d.ficha_pdf || "·"}</td><td class="num">${d.refresco || "·"}</td><td class="num">${d.revision || "·"}</td><td class="num">${d.reporte_enviado || "·"}</td></tr>`).join("");
+  const mu = Math.max(...U.por_usuario.map(u => u.minutos), 1);
+  $("#usuarios").innerHTML = `<tr><th>Usuario</th><th class="num">Días con uso</th><th class="num">Navegadores·día</th><th class="num">Cargas</th><th class="num">Tiempo abierto</th><th></th><th class="num">Fichas</th><th class="num">PDF</th><th>Último día</th></tr>`
+    + (U.por_usuario.map(u => `<tr><td><b>${esc(u.usuario)}</b></td><td class="num">${u.dias}</td><td class="num">${u.visitantes}</td><td class="num">${u.pagina}</td><td class="num">${horas(u.minutos)}</td><td class="barc">${bar(u.minutos, mu)}</td><td class="num">${u.detalle}</td><td class="num">${u.ficha_pdf}</td><td>${u.ultimo ? dia(u.ultimo) : "—"}</td></tr>`).join("")
+      || `<tr><td colspan="9" class="muted">Sin uso registrado en el período.</td></tr>`);
+  const mf = Math.max(...U.fichas_por_fuente.map(f => f[1]), 1);
+  $("#fuentes").innerHTML = `<tr><th>Fuente</th><th class="num">Fichas</th><th></th></tr>` + (U.fichas_por_fuente.map(([f, n]) => `<tr><td>${esc(FUENTE[f] || f)}</td><td class="num">${n}</td><td class="barc">${bar(n, mf)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">Ninguna ficha abierta en el período.</td></tr>`);
+  const mp = Math.max(...U.paginas.map(p => p[1]), 1);
+  $("#paginas").innerHTML = `<tr><th>Página</th><th class="num">Cargas</th><th></th></tr>` + (U.paginas.map(([p, n]) => `<tr><td>${esc(p)}</td><td class="num">${n}</td><td class="barc">${bar(n, mp, "b2")}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">Sin cargas en el período.</td></tr>`);
+  const mh = Math.max(...U.horas, 1);
+  $("#horas").innerHTML = U.horas.map((n, h) => `<div style="height:${n / mh * 100}%" data-t="${h}:00–${h}:59 · ${n} carga${n === 1 ? "" : "s"}"></div>`).join("");
+  $("#hlab").innerHTML = U.horas.map((n, h) => `<span>${h % 3 === 0 ? h : ""}</span>`).join("");
+  $("#nota").textContent = `Registro desde ${U.registro_desde ? dia(U.registro_desde) : "hoy"} (se guardan ${90} días). Un navegador no es una persona: varias personas detrás de la misma red y el mismo navegador cuentan como uno, y una persona que entra desde el celular y la computadora cuenta como dos. El tiempo abierto se mide por el sondeo que hace la página cada 15 segundos, de a minutos.`;
+}
+$("#per").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (b) { periodo = +b.dataset.d; cargar(); } });
+$("#horas").addEventListener("mousemove", e => { const t = e.target.dataset?.t, tip = $("#tip"); if (!t) return tip.style.display = "none"; tip.textContent = t; tip.style.display = "block"; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY - 28 + "px"; });
+$("#horas").addEventListener("mouseleave", () => $("#tip").style.display = "none");
+cargar();
+</script>
+</body>
+</html>

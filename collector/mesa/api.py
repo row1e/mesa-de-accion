@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
 
-from . import asistente, config, db, detail, ficha, geo, latest, licencia, runner, sat, snapshot
+from . import asistente, config, db, detail, ficha, geo, latest, licencia, runner, sat, snapshot, uso
 from .sources import SOURCES, midis
 
 app = FastAPI(title="Mesa de Acción · Colector", version="0.1")
@@ -31,6 +31,14 @@ async def control_licencia(request: Request, call_next):
             return _con_marca("licencia.html")
         return JSONResponse({"detail": "Licencia vencida o ausente.", "licencia": licencia.estado()}, status_code=403)
     return await call_next(request)
+
+
+@app.middleware("http")
+async def anotar_uso(request: Request, call_next):
+    """Uso de la plataforma (ver uso.py): se anota después de responder y nunca demora ni rompe el pedido."""
+    response = await call_next(request)
+    uso.anotar(request, response.status_code)
+    return response
 
 
 class LicenciaCodigo(BaseModel):
@@ -76,6 +84,28 @@ def _con_marca(pagina, vista=None):
 @app.get("/", include_in_schema=False)
 def index():
     return _con_marca("index.html")
+
+
+@app.get("/api/yo", include_in_schema=False)
+def yo(request: Request):
+    """Con qué usuario entró este navegador y si puede ver /uso (el tablero muestra el enlace solo a los administradores)."""
+    return {"usuario": uso.usuario(request), "admin": uso.es_admin(request)}
+
+
+@app.get("/uso", include_in_schema=False)
+def uso_pagina(request: Request):
+    """Uso de la plataforma: solo para los usuarios de MESA_ADMINS."""
+    if not uso.es_admin(request):
+        return HTMLResponse("<!doctype html><meta charset=utf-8><title>No disponible</title><p style='font:16px system-ui;margin:40px'>"
+                            "Esta página no está disponible para este usuario. <a href='/'>Volver al tablero</a></p>", status_code=403)
+    return _con_marca("uso.html")
+
+
+@app.get("/api/uso", include_in_schema=False)
+def uso_datos(request: Request, dias: int = Query(30, ge=1, le=uso.DIAS_GUARDA)):
+    if not uso.es_admin(request):
+        raise HTTPException(403, "solo para administradores")
+    return uso.resumen(dias)
 
 
 @app.get("/mapa", include_in_schema=False)

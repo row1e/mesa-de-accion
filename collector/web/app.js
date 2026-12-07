@@ -2128,6 +2128,8 @@ function renderAll() {
 loadSnapshot().then(() => { lastSig = sigOf(H); loadLatest(); cargarReportes(); }).catch(() => { $("#conn").className = "conn off"; $("#conn").textContent = "Sin conexión con el colector"; });
 setInterval(poll, 15000);
 setInterval(() => H.length && renderHealth(), 30000);
+// Enlace a /uso solo para los usuarios administradores (el servidor decide; la página misma también lo verifica)
+fetch("/api/yo", {cache: "no-store"}).then(r => r.json()).then(y => { if (y.admin) $("#nav-uso").hidden = false; }).catch(() => {});
 
 
 /* ── asistente de IA: borradores verificados ───────────────────────────
