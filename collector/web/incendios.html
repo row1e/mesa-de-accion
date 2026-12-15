@@ -11,11 +11,11 @@
 <style>
 /* Historial de incendios: focos de calor y alertas de SERFOR día por día (mesa/incendios.py). */
 :root{--ground:#F3F3EF;--surface:#FFFFFF;--surface-2:#F8F8F5;--ink:#15140F;--ink-2:#4A4840;--ink-3:#7C796E;--line:#DCDBD3;--line-2:#EAE9E3;
-  --brand:#FFD100;--brand-ink:#15140F;--n2:#E9BF1F;--n3:#EA7A1A;--n4:#D0302F;--fuego:#D0302F;--bar:#B9B7AD;--f-display:"Archivo","Helvetica Neue",Arial,sans-serif}
+  --brand:#FFD100;--brand-ink:#15140F;--n2:#E9BF1F;--n3:#EA7A1A;--n4:#D0302F;--fuego:#D0302F;--bar:#B9B7AD;--rio:#2E86C1;--f-display:"Archivo","Helvetica Neue",Arial,sans-serif}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ground:#121210;--surface:#1B1A17;--surface-2:#22211D;--ink:#F1F0EA;--ink-2:#C4C2B8;--ink-3:#8F8C81;
-  --line:#35342E;--line-2:#2A2925;--n2:#E3B81A;--n3:#E8791F;--n4:#E0443F;--fuego:#FF6A4D;--bar:#5D5B52}}
+  --line:#35342E;--line-2:#2A2925;--n2:#E3B81A;--n3:#E8791F;--n4:#E0443F;--fuego:#FF6A4D;--bar:#5D5B52;--rio:#5DADE2}}
 :root[data-theme="dark"]{--ground:#121210;--surface:#1B1A17;--surface-2:#22211D;--ink:#F1F0EA;--ink-2:#C4C2B8;--ink-3:#8F8C81;--line:#35342E;--line-2:#2A2925;
-  --n2:#E3B81A;--n3:#E8791F;--n4:#E0443F;--fuego:#FF6A4D;--bar:#5D5B52}
+  --n2:#E3B81A;--n3:#E8791F;--n4:#E0443F;--fuego:#FF6A4D;--bar:#5D5B52;--rio:#5DADE2}
 :root[data-marca="irtp"]{--brand:#C1002D;--brand-ink:#FFFFFF}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -44,9 +44,15 @@ h3{margin:16px 0 6px;font-size:15px}
 .dep{fill:var(--surface-2);stroke:var(--line);stroke-width:1}
 .lim{fill:none;stroke:var(--ink-3);stroke-width:1.5}
 .al{stroke:var(--surface);stroke-width:1.5;cursor:help}
+/* carreteras (Red Vial Nacional) y ríos debajo de los focos: recesivos, para leer si el fuego sigue las vías */
+.via,.rio{fill:none;stroke-linecap:round;stroke-linejoin:round;cursor:help}
+.via{stroke:var(--ink-2);opacity:.75}.via.v1{stroke-width:1.8}.via.v2{stroke-width:1.1}.via.v3{stroke-width:.7}
+.rio{stroke:var(--rio)}.rio.r1{stroke-width:1.8}.rio.r2{stroke-width:1.1}
+.via:hover,.rio:hover{opacity:1;stroke-width:3}
 .leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2);margin-top:8px}
 .leyenda i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
 .leyenda i.p{border-radius:50%}
+.leyenda i.l{height:0;border-top:2px solid;width:14px;vertical-align:3px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 0}
 .tile b{display:block;font-size:30px;line-height:1.1;font-weight:750;font-variation-settings:"wdth" 80;font-variant-numeric:tabular-nums}
 .tile span{font-size:12.5px;color:var(--ink-3)}
@@ -108,6 +114,8 @@ th{position:sticky;top:0;background:var(--surface);color:var(--ink-3);font-weigh
       <span class="seg" id="rastro" role="group" aria-label="Días que se muestran en el mapa"></span>
       <label><input type="checkbox" id="ver-focos" checked> Focos de calor</label>
       <label><input type="checkbox" id="ver-alertas" checked> Reportes SERFOR</label>
+      <label><input type="checkbox" id="ver-vias" checked> Carreteras</label>
+      <label><input type="checkbox" id="ver-rios" checked> Ríos</label>
       <span id="fecha"></span>
     </div>
     <p class="eyebrow">Zonas con fuego por día</p>
@@ -130,6 +138,9 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const CELDA = 0.1;   // grados; unos 11 km: varias detecciones en la misma celda el mismo día son una zona con fuego
 const ESTADOS = {Confirmado: "--n4", Alertado: "--n3", Controlado: "--n2", Extinguido: "--ink-3"};
 const RASTROS = [[1, "Solo ese día"], [3, "3 días"], [7, "7 días"], [0, "Acumulado"]];
+const RUTA_NOMBRE = {"PE-1N": "Panamericana Norte", "PE-1S": "Panamericana Sur", "PE-3N": "Longitudinal de la Sierra Norte",
+  "PE-3S": "Longitudinal de la Sierra Sur", "PE-5N": "Longitudinal de la Selva Norte", "PE-5S": "Longitudinal de la Selva Sur", "PE-22": "Carretera Central"};
+const LINEAS = {vias: null, rios: null};   // /api/carreteras y /api/rios, los mismos del mapa del tablero
 const S = {D: null, cal: [], sel: 0, rastro: 3, lugar: "", nombres: {}, serie: [], idx: null, reproduciendo: null};
 
 // Calendario continuo: los días sin ningún registro quedan a la vista como "sin datos", no como días sin fuego.
@@ -167,7 +178,15 @@ function fondo() {
   const feat = S.lugar.length === 4 ? S.D.provs.features.find(f => f.properties.id === S.lugar) : S.lugar ? S.D.deps.features.find(f => f.properties.id === S.lugar) : null;
   proj = d3.geoIdentity().reflectY(true).fitExtent([[12, 12], [W - 12, H - 12]], feat || S.D.deps);
   const p = d3.geoPath(proj);
-  $("#capa").innerHTML = S.D.deps.features.map(f => `<path class="dep" d="${p(f)}"><title>${esc(titulo(f.properties.n))}</title></path>`).join("") + (feat ? `<path class="lim" d="${p(feat)}"/>` : "");
+  $("#capa").innerHTML = S.D.deps.features.map(f => `<path class="dep" d="${p(f)}"><title>${esc(titulo(f.properties.n))}</title></path>`).join("") + lineas(p) + (feat ? `<path class="lim" d="${p(feat)}"/>` : "");
+}
+// Ríos y carreteras: los ramales (finos) solo al mirar un departamento o provincia, para no tapar el país entero
+function lineas(p) {
+  let h = "";
+  if ($("#ver-rios").checked && LINEAS.rios) h += LINEAS.rios.features.map(f => `<path class="rio r${f.properties.r}" d="${p(f)}">${f.properties.n ? `<title>Río ${esc(f.properties.n)}</title>` : ""}</path>`).join("");
+  if ($("#ver-vias").checked && LINEAS.vias) h += LINEAS.vias.features.filter(f => S.lugar || f.properties.r < 3).sort((a, b) => b.properties.r - a.properties.r)
+    .map(f => { const r = f.properties.ruta; return `<path class="via v${f.properties.r}" d="${p(f)}"><title>Ruta ${esc(r)}${RUTA_NOMBRE[r] ? " · " + RUTA_NOMBRE[r] : ""} · ${["", "eje longitudinal", "transversal", "ramal"][f.properties.r]} de la Red Vial Nacional (MTC)</title></path>`; }).join("");
+  return h;
 }
 function dibujarMapa() {
   const c = $("#lienzo").getContext("2d"); c.clearRect(0, 0, W, H);
@@ -263,6 +282,7 @@ $("#sig").onclick = () => { parar(); elegir(Math.min(S.cal.length - 1, S.sel + 1
 $("#rastro").innerHTML = RASTROS.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${v === S.rastro}">${t}</button>`).join("");
 $("#rastro").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.rastro = +b.dataset.v; [...$("#rastro").children].forEach(x => x.setAttribute("aria-pressed", x === b)); pintar(); };
 $("#ver-focos").onchange = $("#ver-alertas").onchange = dibujarMapa;
+$("#ver-vias").onchange = $("#ver-rios").onchange = () => { if (S.serie.length) { fondo(); dibujarMapa(); } };
 $("#lugar").onchange = e => setLugar(e.target.value);
 $("#rank").onclick = e => { const b = e.target.closest("button"); if (b) setLugar(b.dataset.l); };
 addEventListener("keydown", e => { if (/SELECT|INPUT/.test(e.target.tagName)) return; if (e.key === "ArrowLeft") $("#ant").click(); if (e.key === "ArrowRight") $("#sig").click(); });
@@ -270,13 +290,16 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
 
 (async () => {
   const [D, L] = await Promise.all([fetch("/api/incendios").then(r => r.json()), fetch("/api/lugares").then(r => r.json()).catch(() => [])]);
+  // las líneas llegan aparte: si tardan o fallan, el mapa de focos ya está a la vista
+  [["vias", "/api/carreteras"], ["rios", "/api/rios"]].forEach(([k, u]) => fetch(u).then(r => r.json()).then(g => { LINEAS[k] = g; if (S.serie.length) { fondo(); dibujarMapa(); } }).catch(() => {}));
   S.D = D;
   $("#lugar").innerHTML = `<option value="" data-n="Todo el Perú">Todo el Perú</option>` + L.map(d => { S.nombres[d.id] = d.nombre; d.provincias.forEach(p => S.nombres[p.id] = p.nombre);
     return `<optgroup label="${esc(d.nombre)}"><option value="${d.id}" data-n="${esc(d.nombre)}">${esc(d.nombre)} · todo el departamento</option>${d.provincias.map(p => `<option value="${p.id}" data-n="${esc(p.nombre)} (${esc(d.nombre)})">  ${esc(p.nombre)}</option>`).join("")}</optgroup>`; }).join("");
   if (!D.dias.length) { $("#per").textContent = "Aún no hay focos de calor guardados."; return; }
   armar(D); S.sel = S.cal.length - 1;
   $("#per").textContent = `Del ${fmtLargo(S.cal[0])} al ${fmtLargo(S.cal.at(-1))}. Elija un día en el gráfico o reproduzca la secuencia.`;
-  $("#ley").innerHTML = `<span><i class="p" style="background:var(--fuego)"></i>Foco de calor (más tenue si es de días anteriores)</span>` + Object.entries(ESTADOS).map(([e, v]) => `<span><i style="background:var(${v})"></i>${e}</span>`).join("");
+  $("#ley").innerHTML = `<span><i class="p" style="background:var(--fuego)"></i>Foco de calor (más tenue si es de días anteriores)</span>` + Object.entries(ESTADOS).map(([e, v]) => `<span><i style="background:var(${v})"></i>${e}</span>`).join("")
+    + `<span><i class="l" style="border-color:var(--ink-2)"></i>Carretera nacional (ramales al elegir un lugar)</span><span><i class="l" style="border-color:var(--rio)"></i>Río principal</span>`;
   const sd = S.cal.filter((_, i) => !S.conDatos.has(i));
   $("#nota").textContent = `Una zona con fuego es una celda de unos 11 km con al menos un foco ese día. Un foco es una detección de calor por satélite, no un incendio: un mismo fuego puede dar muchos focos, y las nubes pueden ocultarlo, así que el gráfico muestra tendencias y lugares, no cuántos incendios hubo. Los días rayados no tienen datos porque la Mesa no estuvo recolectando${sd.length ? ` (${sd.map(fmtCorto).join(", ")})` : ""}; algunos días con pocos focos también pueden deberse a eso. El último día puede estar incompleto. Fuente: SERFOR.`;
   const q = new URLSearchParams(location.search).get("lugar") || "";
