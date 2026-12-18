@@ -8,6 +8,52 @@ from ..http import fetch, fetch_json, fetch_text
 
 BASE = "https://www.senamhi.gob.pe"
 WFS = "https://idesep.senamhi.gob.pe/geoserver/g_aviso/ows"
+# Desde el 17-12-2026 las páginas de avisos y pronóstico de www redirigen al Observatorio (observatorio.senamhi.gob.pe,
+# una app Angular). Sus datos salen de esta API JSON, que bloquea IPs de nubes como el resto de SENAMHI: va por el relé.
+API = "https://servicios.senamhi.gob.pe/api"
+NIVEL = {2: "AMARILLO", 3: "NARANJA", 4: "ROJO"}
+DEP = {"01": "AMAZONAS", "02": "ANCASH", "03": "APURIMAC", "04": "AREQUIPA", "05": "AYACUCHO", "06": "CAJAMARCA", "07": "CALLAO",
+       "08": "CUSCO", "09": "HUANCAVELICA", "10": "HUANUCO", "11": "ICA", "12": "JUNIN", "13": "LA LIBERTAD", "14": "LAMBAYEQUE",
+       "15": "LIMA", "16": "LORETO", "17": "MADRE DE DIOS", "18": "MOQUEGUA", "19": "PASCO", "20": "PIURA", "21": "PUNO",
+       "22": "SAN MARTIN", "23": "TACNA", "24": "TUMBES", "25": "UCAYALI"}
+DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre")
+
+
+def _api(source, ruta, name):
+    j = fetch_json(source, f"{API}/{ruta}", name=name)
+    if not isinstance(j, dict) or not j.get("status") or j.get("data") is None:
+        raise RuntimeError(f"la API del Observatorio respondió sin datos ({ruta}): {str(j.get('message') if isinstance(j, dict) else j)[:120]}")
+    return j["data"]
+
+
+def _iso(fecha):
+    """'17/12/2026 16:53 horas' → '2026-12-17'."""
+    m = re.match(r"(\d{2})/(\d{2})/(\d{4})", fecha or "")
+    return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else ""
+
+
+def _avisos_api():
+    """Lista de avisos vigentes y próximos del Observatorio, con los mismos campos que traía la tabla de www."""
+    rows = {}
+    for a in _api("senamhi_avisos", "risks/weather-warnings", "avisos_api.json"):
+        estado = "vencido" if a.get("cancelled") else {"vigente": "vigente", "emitido": "emitido"}.get((a.get("status") or "").lower(), "vencido")
+        rows[f"{a['year']}-{int(a['number'])}"] = {
+            "nro": int(a["number"]), "anio": int(a["year"]), "estado": estado, "titulo": (a.get("title") or "").strip(),
+            "emision": _iso(a.get("emissionDate")), "inicio": _iso(a.get("startDate")), "fin": _iso(a.get("endDate")),
+            "duracion": f"{a['durationHours']} Hrs." if a.get("durationHours") not in ("", None) else "",
+            "nivel": NIVEL.get((a.get("level") or {}).get("code"), (a.get("level") or {}).get("name", "")),
+            "link": f"{BASE}/?p=aviso-meteorologico-{'vigente' if estado != 'vencido' else 'detalle'}&a={a['year']}&b={a['id']}&c=00&d=SENA",
+            "api_id": a["id"]}
+    return rows
+
+
+def _aviso_lugares_api(api_id, nro, anio):
+    """Departamentos y provincias de cada día (mapa) del aviso, desde su ficha en la API: {mapa: (dptos, provs)}."""
+    d = _api("senamhi_avisos", f"risks/weather-warnings/{api_id}", f"aviso_{nro}_{anio}.json")
+    return {m["mapNumber"]: ([x["name"] for x in m.get("departments") or []],
+                             [p["name"] for x in m.get("departments") or [] for p in x.get("provinces") or []])
+            for m in (d.get("weatherWarning") or {}).get("maps") or []}
 
 
 def _strip(s):
@@ -52,8 +98,14 @@ def _avisos_js(page):
 
 
 def avisos():
-    page = fetch_text("senamhi_avisos", f"{BASE}/?p=aviso-meteorologico", name="avisos.html")
-    rows = _avisos_js(page)
+    try:
+        rows = _avisos_api()
+    except Exception as e:   # noqa: BLE001 — la página antigua queda de respaldo por si el Observatorio cae
+        rows, error_api = {}, e
+    else:
+        error_api = None
+    page = "" if rows else fetch_text("senamhi_avisos", f"{BASE}/?p=aviso-meteorologico", name="avisos.html")
+    rows = rows or _avisos_js(page)
     for row in re.findall(r"<tr>\s*<td.*?</tr>", page, re.S):
         tds = [_strip(t) for t in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
         # Las filas recientes traen "360 (emitido)"; las antiguas solo el número.
@@ -66,14 +118,15 @@ def avisos():
                                  "inicio": tds[3], "fin": tds[4], "duracion": tds[5], "nivel": tds[6],
                                  "link": f"{BASE}/{html.unescape(href.group(1))}" if href else None}
     if not rows:
-        raise RuntimeError("la tabla de avisos vino vacía: ¿cambió la maquetación?")
+        raise RuntimeError(f"no llegó ningún aviso ni de la API del Observatorio ({error_api}) ni de la página antigua")
     total, new = db.upsert_items("senamhi_avisos", "aviso", rows)
 
     dias_nuevos = 0
     for a in rows.values():
         if a["estado"] not in ("vigente", "emitido"):
             continue
-        for mapa in (1, 2, 3):
+        lugares = None
+        for mapa in (1, 2, 3, 4, 5):
             key = f"{a['anio']}-{a['nro']}-{mapa}"
             if db.has_item("senamhi_avisos", "aviso_dia", key):
                 continue
@@ -83,7 +136,12 @@ def avisos():
                             name=f"aviso_{a['nro']}_{mapa}_{a['anio']}.geojson", timeout=180)
             if not gj.get("features"):
                 break
-            deps, provs = _aviso_provincias(a["nro"], mapa, a["anio"])
+            if lugares is None:
+                try:
+                    lugares = _aviso_lugares_api(a["api_id"], a["nro"], a["anio"]) if a.get("api_id") else {}
+                except Exception:   # noqa: BLE001 — sin la ficha de la API se usa la página del mapa
+                    lugares = {}
+            deps, provs = lugares.get(mapa) or _aviso_provincias(a["nro"], mapa, a["anio"])
             db.upsert_items("senamhi_avisos", "aviso_dia", {key: {
                 "nro": a["nro"], "anio": a["anio"], "mapa": mapa,
                 "fecha": gj["features"][0]["properties"]["fech_ini"][:10],
@@ -105,7 +163,35 @@ def uv():
     return total, new, f"{total} zonas, emitido {data[0]['d_fec_pron'] if data else '—'}"
 
 
+def _dia_largo(iso):
+    import datetime
+    d = datetime.date.fromisoformat(iso)
+    return f"{DIAS[d.weekday()]}, {d.day} de {MESES[d.month - 1]}"
+
+
+def _pronostico_api():
+    """Pronóstico por zona del Observatorio: mismas claves "CIUDAD|DEPARTAMENTO" que la página antigua, más coordenadas."""
+    recs = {}
+    for z in _api("senamhi_pronostico", "citizens/summary/forecasts/national", "pronostico_api.json"):
+        ds = [{"dia": _dia_largo(d["date"]), "fecha": d["date"], "tmax": int(float(d["maxTemperature"])), "tmin": int(float(d["minTemperature"])),
+               "descripcion": (d.get("description") or "").strip()}
+              for d in z.get("days") or [] if d.get("maxTemperature") not in (None, "") and d.get("minTemperature") not in (None, "")]
+        dpto = DEP.get(z.get("departmentCode"))
+        if ds and dpto:
+            ciudad = z["zoneName"].strip()
+            recs[f"{ciudad}|{dpto}"] = {"ciudad": ciudad, "departamento": dpto, "dias": ds, "lon": z.get("longitude"), "lat": z.get("latitude"),
+                                       "ubigeo_prov": f"{z['departmentCode']}{z['provinceCode']}" if z.get("provinceCode") else None}
+    return recs
+
+
 def pronostico():
+    try:
+        recs = _pronostico_api()
+    except Exception:   # noqa: BLE001 — respaldo: la página antigua
+        recs = {}
+    if recs:
+        total, new = db.upsert_items("senamhi_pronostico", "ciudad", recs, snapshot=True)
+        return total, new, f"{total} zonas (API del Observatorio)"
     page = fetch_text("senamhi_pronostico", f"{BASE}/?p=pronostico-meteorologico", name="pronostico.html")
     text = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>|<style.*?</style>", "", page, flags=re.S))))
     dias = r"(?:lunes|martes|miércoles|jueves|viernes|sábado|domingo)"

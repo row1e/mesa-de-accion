@@ -179,7 +179,8 @@ def build():
                 uv_unmatched.append(f"{z['code']} {z['zona']}")
 
         ubic = _ciudades_pronostico()
-        pron = [{"ciudad": c["ciudad"], "departamento": c["departamento"], **d, **ubic.get(c["_key"], {})}
+        pron = [{"ciudad": c["ciudad"], "departamento": c["departamento"], **d,
+                 **({"lon": c["lon"], "lat": c["lat"]} if c.get("lon") is not None else ubic.get(c["_key"], {}))}
                 for c in db.get_items("senamhi_pronostico", "ciudad", order="key") for d in c["dias"]]
         hidro = [{k: v for k, v in h.items() if k != "raw"} for h in db.get_items("senamhi_hidro", "aviso_estacion")]
         # lluvia, nubes y viento por provincia (Open-Meteo, referencial); compacto: una lista por día
