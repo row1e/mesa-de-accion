@@ -409,10 +409,15 @@ def _cliente_rele(request):
     return cliente
 
 
+class RelayPoll(BaseModel):
+    version: int = 1
+    hosts: list[str] | None = None      # dominios que atiende esa Mesa; las anteriores a la 1.0.11 no lo mandan
+
+
 @app.post("/api/relay/poll", include_in_schema=False)
-def relay_poll(request: Request):
+def relay_poll(request: Request, b: RelayPoll | None = None):
     from . import rele_hub
-    t = rele_hub.tomar(_cliente_rele(request))
+    t = rele_hub.tomar(_cliente_rele(request), hosts=b.hosts if b else None)
     return t if t else Response(status_code=204)
 
 

@@ -14,7 +14,7 @@ import argparse
 import asyncio
 import time
 
-DOMINIOS = ("senamhi.gob.pe", "midis.gob.pe", "proviasnac.gob.pe", "ana.gob.pe")
+DOMINIOS = ("senamhi.gob.pe", "midis.gob.pe", "proviasnac.gob.pe", "ana.gob.pe", "indeci.gob.pe")
 
 
 def permitido(host, dominios):

@@ -1,5 +1,5 @@
 """Relé web, lado servidor: la Mesa en la nube encarga a las Mesas instaladas en el Perú las consultas a los sitios que
-bloquean IPs de nubes (SENAMHI, PROVIAS, MIDIS, ANA; config.PROXY_HOSTS).
+bloquean IPs de nubes (SENAMHI, PROVIAS, MIDIS, ANA, INDECI; config.PROXY_HOSTS).
 
 Cada Mesa instalada (rele_cliente.py) pregunta aquí si hay trabajo (POST /api/relay/poll, espera hasta 25 s), hace la
 consulta desde su conexión peruana y devuelve la respuesta (POST /api/relay/result). Se identifica con su código de
@@ -16,11 +16,14 @@ import queue
 import threading
 import time
 import urllib.error
+import urllib.parse
 
 from . import config
 
 ACTIVO_S = 60          # una Mesa que preguntó hace menos de esto cuenta como conectada
 ESPERA_TOMA_S = 15     # si nadie toma el trabajo en este tiempo, se desiste (y http.abrir prueba otro camino)
+# Lo que atiende una Mesa instalada hasta la 1.0.10, que no dice sus dominios al preguntar
+HOSTS_V1 = ("senamhi.gob.pe", "midis.gob.pe", "proviasnac.gob.pe", "ana.gob.pe")
 
 _trabajos = queue.Queue()
 _resultados = {}
@@ -68,8 +71,15 @@ def estado():
                        "conectada": ahora - c["ultimo"] < ACTIVO_S} for n, c in sorted(_clientes.items())]}
 
 
-def tomar(cliente, espera=25):
-    """Lo llama el poll de una Mesa cliente: el próximo trabajo, o None si no hay en `espera` segundos."""
+def _atiende(url, hosts):
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    return any(host == h or host.endswith("." + h) for h in hosts)
+
+
+def tomar(cliente, espera=25, hosts=None):
+    """Lo llama el poll de una Mesa cliente: el próximo trabajo de los dominios que ella atiende (`hosts`), o None si no hay
+    en `espera` segundos."""
+    hosts = tuple(hosts or HOSTS_V1)
     with _lock:
         c = _clientes.setdefault(cliente, {"ultimo": 0, "atendidos": 0, "errores": 0})
         c["ultimo"] = time.time()
@@ -83,6 +93,10 @@ def tomar(cliente, espera=25):
             continue
         r = _resultados.get(t["id"])
         if r is None or r["tomado"] or r["cancelado"]:
+            continue
+        if not _atiende(t["url"], hosts):      # que lo tome otra Mesa, con una versión que sí atiende ese dominio
+            _trabajos.put(t)
+            time.sleep(0.3)
             continue
         r["tomado"] = cliente
         return t

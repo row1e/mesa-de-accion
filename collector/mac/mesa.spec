@@ -2,9 +2,11 @@
 #   pyinstaller --noconfirm mac/mesa.spec
 # Deja "dist/Mesa de Acción.app": app de barra de menús (sin ícono en el Dock), que mac/dmg.sh mete en la imagen .dmg.
 import os
+import sys
 from PyInstaller.utils.hooks import collect_submodules
 
 C = os.path.abspath(os.path.join(SPECPATH, ".."))          # collector/
+sys.path.insert(0, C)      # sin esto collect_submodules("mesa") no encuentra el paquete y devuelve una lista vacía
 VERSION = os.environ.get("MESA_VERSION", "0.0.0")
 a = Analysis(
     [os.path.join(C, "app_escritorio.py")],

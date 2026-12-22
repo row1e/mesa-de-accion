@@ -55,7 +55,7 @@ RELE_SERVIDOR = os.environ.get("MESA_RELE_SERVIDOR", "").strip()
 # MESA_INTEGRACION_TOKENS = "nombre:sha256,nombre2:sha256" (se guarda la huella, nunca el token; ver `run.py token <nombre>`).
 INTEGRACION_TOKENS = dict(t.split(":", 1) for t in os.environ.get("MESA_INTEGRACION_TOKENS", "").split(",") if ":" in t)
 PROXY_HOSTS = tuple(h.strip().lower() for h in os.environ.get(
-    "MESA_PROXY_HOSTS", "senamhi.gob.pe,midis.gob.pe,proviasnac.gob.pe,ana.gob.pe").split(",") if h.strip())
+    "MESA_PROXY_HOSTS", "senamhi.gob.pe,midis.gob.pe,proviasnac.gob.pe,ana.gob.pe,indeci.gob.pe").split(",") if h.strip())
 
 # Segundos entre ejecuciones por fuente (ver 04-live-service.md para la justificación).
 # Frecuencias ajustadas el 2026-11-09 a lo que cada fuente publica de verdad (novedades medidas en 14 días en el

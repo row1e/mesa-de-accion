@@ -45,7 +45,14 @@ jobs:
 
       - name: Empaquetar (PyInstaller)
         working-directory: collector
-        run: pyinstaller --noconfirm mac/mesa.spec
+        run: |
+          pyinstaller --noconfirm mac/mesa.spec
+          # Cada módulo de mesa/ tiene que estar en la app: los que se importan por nombre faltaban sin aviso
+          pyi-archive_viewer -l -r "dist/Mesa de Acción.app/Contents/MacOS/MesaDeAccion" > "$RUNNER_TEMP/modulos.txt"
+          for f in $(find mesa -name '*.py' ! -name '__init__.py'); do
+            m="$(echo "${f%.py}" | tr / .)"
+            grep -q "'$m'" "$RUNNER_TEMP/modulos.txt" || { echo "Falta $m en la app"; exit 1; }
+          done
 
       - name: Prueba de humo (la app arranca, exige licencia y toma la marca)
         working-directory: collector

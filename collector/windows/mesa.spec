@@ -2,9 +2,11 @@
 #   pyinstaller --noconfirm windows/mesa.spec
 # Deja dist/MesaDeAccion/ (MesaDeAccion.exe + _internal/), que el instalador (windows/instalador.iss) copia tal cual.
 import os
+import sys
 from PyInstaller.utils.hooks import collect_submodules
 
 C = os.path.abspath(os.path.join(SPECPATH, ".."))          # collector/
+sys.path.insert(0, C)      # sin esto collect_submodules("mesa") no encuentra el paquete y devuelve una lista vacía
 a = Analysis(
     [os.path.join(C, "app_escritorio.py")],
     pathex=[C],
