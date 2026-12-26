@@ -69,11 +69,25 @@ app.mount("/media", StaticFiles(directory=config.DATA / "media"), name="media") 
 MARCAS = {"irtp": "IRTP"}
 
 
+# Páginas que mide PostHog. Quedan fuera a propósito /reportar (quien reporta no se mide), /licencia, /uso y la ficha.
+MEDIDAS = {"index.html", "resumen.html", "incendios.html", "danos.html"}
+
+
+def _medicion(pagina):
+    """Scripts de PostHog para esa página, o nada si no hay clave (así queda en las Mesas instaladas). Ver web/medicion.js."""
+    if pagina not in MEDIDAS or not config.POSTHOG_KEY:
+        return ""
+    datos = json.dumps({"clave": config.POSTHOG_KEY, "servidor": config.POSTHOG_HOST}).replace("<", "\\u003c")
+    return (f"<script>window.MEDICION = {datos};</script>"
+            '<script defer src="/vendor/posthog.no-external.js"></script><script src="/medicion.js"></script>')
+
+
 def _con_marca(pagina, vista=None):
     html = (config.WEB / pagina).read_text(encoding="utf-8")
     if vista == "mapa":    # /mapa: el mismo tablero abierto solo en el mapa a pantalla completa (ver app.js, «pantalla completa»)
         html = (html.replace("<title>Mesa de Acción · En vivo</title>", "<title>Mapa · Mesa de Acción</title>")
                     .replace("<!--MARCA-->", '<script>document.documentElement.dataset.vista = "mapa";</script><!--MARCA-->', 1))
+    html = html.replace("<!--MARCA-->", "<!--MARCA-->" + _medicion(pagina), 1)
     if config.MARCA in MARCAS:
         icono = f'<link rel="icon" type="image/png" href="/marca/{config.MARCA}.png"><link rel="apple-touch-icon" href="/marca/{config.MARCA}.png">'
         html = (html.replace("<!--MARCA-->", f'<script>document.documentElement.dataset.marca = "{config.MARCA}";</script>{icono}')
@@ -307,6 +321,11 @@ def logo_fuente(name: str):
 @app.get("/app.js", include_in_schema=False)
 def app_js():
     return FileResponse(config.WEB / "app.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/medicion.js", include_in_schema=False)
+def medicion_js():
+    return FileResponse(config.WEB / "medicion.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/vendor/{name}", include_in_schema=False)

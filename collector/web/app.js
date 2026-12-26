@@ -68,6 +68,7 @@ function makeView() {
     indeciUnlocated: D.indeci.filter(i => i.reg === R && i.clase === "reporte" && !i.prov).length};
 }
 function setRegion(code, {zoom: doZoom = true, prov = null} = {}) {
+  window.medir?.("lugar_elegido", {departamento: code || "todo el Perú"});
   state.region = code || null;
   state.sel = prov;   // elegir un departamento (o todo el Perú) quita la provincia marcada
   writeHash(); loadLatest();
@@ -121,6 +122,7 @@ function updateFichaLinks() {
     else { el.removeAttribute("href"); el.setAttribute("aria-disabled", "true"); }
   }
 }
+$("#ficha-dl").addEventListener("click", () => window.medir?.("ficha_descargada"));
 $("#ficha-dl").addEventListener("click", () => toast("Generando la ficha PDF… (unos segundos)"));
 $("#region").addEventListener("change", e => {
   const v = e.target.value;
@@ -170,6 +172,7 @@ async function poll() {
   }
 }
 async function refresh(source, btn) {
+  window.medir?.("fuente_actualizada", {fuente: source});
   if (btn) { btn.disabled = true; btn.classList.add("spin"); }
   try {
     const r = await fetch(`/api/refresh/${source}`, {method: "POST"});
@@ -262,6 +265,7 @@ function initMap() {
   $("#layers").addEventListener("change", e => {
     const id = e.target.dataset.l; if (!id) return;
     state.layers[id] = e.target.checked;
+    window.medir?.("capa_cambiada", {capa: id, activa: e.target.checked});
     if (enFS && e.target.checked && !SIN_LISTA.includes(id)) capaFoco = id;   // en pantalla completa, la capa recién prendida pasa a la lista
     renderPoints(); if (enFS) renderLayers();
   });
@@ -871,6 +875,7 @@ function markPicked() { gPts?.selectAll(".pt").classed("picked", function () { r
 let lastTrigger = null;        // elemento que abrió la ficha, para devolverle el foco al cerrar
 
 function openDetail(ref, fresh = false) {
+  window.medir?.("registro_abierto", {fuente: ref.source, tipo: ref.kind});
   lastTrigger = document.activeElement;
   state.pick = ref; markPicked();
   const box = $("#detail"), n = ++detailReq;
@@ -2175,6 +2180,7 @@ async function iaGenerar(tipo, ref) {
   try {
     const lugar = !ref && $("#region").value || undefined;   // briefing del lugar elegido; sin lugar, nacional
     const b = await iaPost("/api/ia/borradores", {tipo, alcance: ref ? "registro" : "briefing", ...(ref || {}), lugar, actor});
+    window.medir?.("ia_borrador", {tipo, alcance: ref ? "registro" : "briefing"});
     iaCargar();
     if (n === detailReq) iaMostrar(b);
   } catch (e) {

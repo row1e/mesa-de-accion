@@ -65,6 +65,7 @@ El job `respaldo` (cada 24 h, visible en el tablero de fuentes) copia `data/` a 
 | `mesa/api.py` | API HTTP y dashboard |
 | `web/index.html`, `web/app.js` | Dashboard en vivo |
 | `mesa/backup.py` | Respaldo diario de `data/` a `MESA_BACKUP` |
+| `web/medicion.js` | Medición con PostHog, solo si hay `MESA_POSTHOG_KEY` (y `MESA_POSTHOG_HOST` si el proyecto está en la UE). Lista cerrada de eventos y propiedades; nunca carga en `/reportar` |
 | `data/mesa.sqlite3` | Base (tablas `items`, `runs`, `fetches`, `source_health`) |
 
 ## Intervalos
