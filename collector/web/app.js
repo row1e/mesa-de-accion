@@ -323,7 +323,7 @@ const ZOOM_DETALLE = 1.5;
 const ciudadesDetalle = () => state.ciudadesModo === "detalle" || (state.ciudadesModo === "auto" && zt.k >= ZOOM_DETALLE);
 let _detalleAntes = false;
 // Carreteras: Red Vial Nacional del MTC (ref/vias.geojson). Ejes longitudinales gruesos, transversales medianas y ramales
-// finos (estos solo al acercar). Al pasar el mouse: la ruta y las emergencias viales de PROVIAS que tiene hoy.
+// finos (estos solo al acercar). Al pasar el mouse: la ruta y las emergencias viales que tiene hoy.
 const RUTA_NOMBRE = {"PE-1N": "Panamericana Norte", "PE-1S": "Panamericana Sur", "PE-3N": "Longitudinal de la Sierra Norte",
   "PE-3S": "Longitudinal de la Sierra Sur", "PE-5N": "Longitudinal de la Selva Norte", "PE-5S": "Longitudinal de la Selva Sur", "PE-22": "Carretera Central"};
 let VIAS = null, viasPedido = false;
@@ -340,7 +340,7 @@ function dibujarCarreteras(ver) {
     .on("mousemove", (e, f) => {
       const r = f.properties.ruta, em = (V.vias || []).filter(v => v.ruta === r);
       showTip(e, `<b>Ruta ${esc(r)}</b>${RUTA_NOMBRE[r] ? ` · ${RUTA_NOMBRE[r]}` : ""}<br>${["", "Eje longitudinal", "Transversal", "Ramal"][f.properties.r]} de la Red Vial Nacional`
-        + (em.length ? `<br><b>${em.length} emergencia${em.length > 1 ? "s" : ""} vial${em.length > 1 ? "es" : ""} PROVIAS</b> en esta ruta` : "") + `<br><span style="opacity:.7">MTC · red al 31/12/2014</span>`);
+        + (em.length ? `<br><b>${em.length} emergencia${em.length > 1 ? "s" : ""} vial${em.length > 1 ? "es" : ""}</b> en esta ruta` : "") + `<br><span style="opacity:.7">MTC · red al 31/12/2014</span>`);
     }).on("mouseleave", hideTip);
 }
 // Ciudades del mapa: las 33 de referencia y las 276 del pronóstico de SENAMHI (ubicadas en ref/ciudades_senamhi.json).
@@ -418,7 +418,7 @@ const layerDefs = [
   { id: "sismos", label: "Sismos · 30 días", sw: `<i class="sw" style="border:2px solid var(--sismo)"></i>`, n: () => recentSismos(30).length },
   { id: "sismos365", label: "Sismos · 12 meses", sw: `<i class="sw" style="border:1px solid var(--sismo);opacity:.6"></i>`, n: () => recentSismos(365).length },
   { id: "hidro", label: "Estaciones hidrológicas", sw: `<i class="sw" style="background:var(--hidro)"></i>`, n: () => V.hidro.length },
-  { id: "vias", label: "Emergencias viales PROVIAS", sw: `<i class="sw" style="background:var(--n2);transform:rotate(45deg);border-radius:1px;outline:1.5px solid var(--ink)"></i>`, n: () => V.vias.length },
+  { id: "vias", label: "Emergencias viales (PROVIAS y MTC)", sw: `<i class="sw" style="background:var(--n2);transform:rotate(45deg);border-radius:1px;outline:1.5px solid var(--ink)"></i>`, n: () => V.vias.length },
   { id: "reportes", label: "Reportes de corresponsales", sw: `<i class="sw" style="background:var(--brand);border:1.5px solid var(--ink);border-radius:2px"></i>`, n: () => REP.lista.filter(r => r.lat != null && r.estado !== "descartado" && (!state.region || r.reg === state.region)).length },
   { id: "estado", label: "Respuesta del Estado · notas gob.pe (72 h)", sw: `<i class="sw" style="background:var(--estado);border:1.5px solid var(--surface);outline:1px solid var(--estado)"></i>`, n: () => estProvs().length, unit: "prov." },
   { id: "recursos", label: "Recursos declarados · INDECI", sw: `<i class="sw" style="background:var(--ok);border-radius:1px;border:1.5px solid var(--ink)"></i>`, n: () => (V.recursos?.puntos || []).length + recMaqProv().length },
@@ -859,7 +859,7 @@ const ORG = { igp: "IGP · Centro Sismológico Nacional", serfor: "SERFOR · Mon
   senamhi_hidro: "SENAMHI · Hidrología", senamhi_avisos: "SENAMHI · Avisos meteorológicos", senamhi_uv: "SENAMHI · Índice UV",
   senamhi_pronostico: "SENAMHI · Pronóstico por ciudad", corresponsales: "Reporte de corresponsal", indeci: "INDECI · COEN", firms: "NASA FIRMS",
   enfen: "ENFEN · Comisión Multisectorial", com_pnp: "PNP · Comunicados (gob.pe)", com_provias: "PROVIAS Nacional · Notas de prensa (gob.pe)",
-  provias: "PROVIAS Nacional · Emergencias viales", bomberos: "CGBVP · Bomberos · Emergencias 24 horas", dhn_avisos: "DHN · Avisos especiales de oleaje y viento",
+  provias: "PROVIAS Nacional · Emergencias viales", mtc_vias: "COES-MTC · Reporte de emergencias viales", bomberos: "CGBVP · Bomberos · Emergencias 24 horas", dhn_avisos: "DHN · Avisos especiales de oleaje y viento",
   clima_openmeteo: "Open-Meteo · lluvia, nubes y viento (modelo referencial)", olas_openmeteo: "Open-Meteo Marine · modelo referencial", ana_obras: "ANA · Obras de prevención (puntos críticos 2026)", indeci_recursos: "INDECI · Recursos declarados ante el FEN", sinpad_historial: "INDECI · SINPAD (historial)", declaratorias: "PCM · Estados de emergencia (El Peruano)", com_mtc: "MTC · Notas de prensa (gob.pe)", com_mininter: "MININTER · Notas de prensa (gob.pe)", gobpe_estado: "gob.pe · Notas oficiales de todo el Estado" };
 const refId = r => r && `${r.source}|${r.kind}|${r.key}`;
 let detailReq = 0;
@@ -995,7 +995,7 @@ function renderPoints() {
   // los niveles de aviso del mapa base si no lleva borde.
   if (en("vias")) layer(V.vias.filter(v => v.lon != null), "path", d => [d.lon, d.lat]).attr("d", d3.symbol(d3.symbolDiamond, d => d.transito_cod === "03" ? 110 : 64))
     .attr("fill", d => viaColor(d.transito_cod)).attr("stroke", css("--ink")).attr("stroke-width", 1.4)
-    .call(on, d => `<b>${esc(d.transito)}</b><br>${esc(cap(d.tipo))}<br>${esc(d.ruta)} · ${esc(d.tramo)} · ${esc(d.sector)}<br><span style="opacity:.7">km ${esc(d.km_ini)}${d.puente ? " · puente" : ""}</span>` + tipWhen(d.fecha ? fmtWhen(d.fecha) : "—", "desde", d.dias != null ? `${d.dias} días` : "", ""), d => ({source: "provias", kind: "emergencia", key: d._key}));
+    .call(on, d => `<b>${esc(d.transito)}</b><br>${esc(cap(d.tipo))}<br>${esc(d.ruta)} · ${esc(d.tramo)} · ${esc(d.sector)}<br><span style="opacity:.7">km ${esc(d.km_ini)}${d.puente ? " · puente" : ""} · ${viaFte(d)}</span>` + tipWhen(d.fecha ? fmtWhen(d.fecha) : "—", "desde", d.dias != null ? `${d.dias} días` : "", ""), d => ({source: viaSrc(d), kind: "emergencia", key: d._key}));
   if (en("zonas")) layer(V.zonas.slice().sort((a, b) => lvlNum(a.nivel) - lvlNum(b.nivel)), "path", d => [d.lon, d.lat])   // nivel 4 encima
     .attr("d", d => d3.symbol(d3.symbolTriangle, lvlNum(d.nivel) >= 4 ? 60 : 38)())
     .attr("fill", d => css(`--n${Math.min(4, Math.max(2, lvlNum(d.nivel)))}`)).attr("stroke", css("--ink")).attr("stroke-width", 1.1)
@@ -1160,7 +1160,7 @@ function renderRail() {
       <dt>SINPAD</dt><dd>${(() => { const s = D.sinpad?.por_prov?.[p.id]; if (!s) return "—"; const pk = d3.greatest(Object.entries(s), ([, v]) => v[2]);
         return pk && pk[1][2] ? `peor año ${pk[0]}: ${nf.format(pk[1][2])} damnificados <span class="muted">(corte ${fmtDay(D.sinpad.fecha_corte)})</span>` : "—"; })()}</dd>
       <dt>Mar (DHN)</dt><dd>${(() => { const r = ["oleaje", "viento"].map(t => [t, marProvs(t)[p.id]]).filter(([, v]) => v); return r.length ? r.map(([t, v]) => `${t} ${MAR_PAL[t][v.n]} <a href="#" data-mar="${esc(v.a._key)}">N° ${esc(v.a.numero)}</a>`).join(" · ") : "—"; })()}</dd>
-      <dt>Vías (PROVIAS)</dt><dd>${(() => { const vs = V.vias.filter(v => v.prov === p.id); return vs.length ? `${vs.length}: ${[["03", "interrumpida"], ["02", "restringida"], ["04", "por confirmar"]].map(([c, t]) => [vs.filter(v => viaEs(v, c)).length, t]).filter(([n]) => n).map(([n, t]) => `${n} ${t}${n > 1 ? "s" : ""}`).join(", ")}` : "—"; })()}</dd>
+      <dt>Vías (PROVIAS y MTC)</dt><dd>${(() => { const vs = V.vias.filter(v => v.prov === p.id); return vs.length ? `${vs.length}: ${[["03", "interrumpida"], ["02", "restringida"], ["04", "por confirmar"]].map(([c, t]) => [vs.filter(v => viaEs(v, c)).length, t]).filter(([n]) => n).map(([n, t]) => `${n} ${t}${n > 1 ? "s" : ""}`).join(", ")}` : "—"; })()}</dd>
       <dt>Daños ${D.danos?.dias || 7} días</dt><dd>${D.danos?.por_prov?.[p.id] ? `${danosChips(D.danos.por_prov[p.id].totales, 4)} <span class="muted">(${D.danos.por_prov[p.id].n_eventos} eventos)</span>` : "—"}</dd></dl>
       ${midisBlock(p.id)}
       <button type="button" class="zbtn" data-dep="${p.id.slice(0, 2)}">Acercar a ${title(p.d)}</button></div>`;
@@ -1203,7 +1203,7 @@ function renderThesis() {
   const tiles = [
     ["#mapa", n4 + n3, `provincias${en} en aviso <b>naranja o rojo</b> hoy`, n4 ? `${n4} en rojo · ${lv.length} con algún aviso` : `${lv.length} con algún aviso SENAMHI`, n4 ? "--n4" : n3 ? "--n3" : null],
     ["#indeci-sec", nuevos.length, `emergencias nuevas${en} reportadas por INDECI en ${V.indeciWindowH} h`, topEv.length ? topEv.map(([e, k]) => `${esc(e)} (${k})`).join(" · ") : "sin reportes nuevos", null],
-    ["#vias-sec", vi, `vías <b>interrumpidas</b>${en} (PROVIAS)`, `${vc} con reporte por confirmar · ${plural(V.vias.length, "emergencia vial", "emergencias viales")} en total`, vi ? "--n4" : null],
+    ["#vias-sec", vi, `vías <b>interrumpidas</b>${en} (PROVIAS y MTC)`, `${vc} con reporte por confirmar · ${plural(V.vias.length, "emergencia vial", "emergencias viales")} en total`, vi ? "--n4" : null],
     ["#bom-sec", bAct.length, `emergencias que los bomberos atienden <b>ahora</b>${en}`, V.bomberos.length || !R ? `${bGr ? `<b>${bGr} grande${bGr === 1 ? "" : "s"}</b> (${BOM_GRANDE}+ unidades) · ` : ""}${bInc} incendio${bInc === 1 ? "" : "s"} · ${nf.format(V.bomberos.length)} partes en 24 h (Lima, Callao y costa sur)` : "la página del CGBVP no cubre esta región", bGr ? "--n4" : bInc ? "--fuego" : null],
     (() => { const h24 = V.estado.filter(c => estT(c) > desde), top = R ? d3.rollups(h24, v => v.length, c => c.inst_nombre.split(" - ")[0]) : d3.rollups(h24.filter(c => c.regiones[0]), v => v.length, c => c.regiones[0]);
       top.sort((a, b) => b[1] - a[1]);
@@ -1330,6 +1330,7 @@ const viaColor = c => ({"03": css("--n4"), "02": css("--n2"), "04": css("--ink-3
 const cap = s => s ? s.charAt(0) + s.slice(1).toLowerCase() : "";
 // "Por confirmar" es el estado del reporte, no de la vía: una vía interrumpida puede estar además por confirmar.
 const viaEs = (v, c) => c === "04" ? !!v.por_confirmar || v.transito_cod === "04" : v.transito_cod === c;
+const viaSrc = v => v.fuente === "mtc" ? "mtc_vias" : "provias", viaFte = v => v.fuente === "mtc" ? "MTC" : "PROVIAS";
 let viaF = "";
 // ── Mar (DHN) ─────────────────────────────────────────────────────────────
 const fmtDM = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "";
@@ -1698,19 +1699,19 @@ function filterVias() {
   const pn = Object.fromEntries(V.geo.provs.features.map(f => [f.properties.id, f.properties]));
   const orden = {"03": 0, "04": 1, "02": 2, "01": 3};
   const rows = V.vias.filter(v => (!viaF || viaEs(v, viaF))
-      && (!q || [v.ruta, v.tramo, v.sector, v.tipo, pn[v.prov]?.n, pn[v.prov]?.d].join(" ").toLowerCase().includes(q)))
+      && (!q || [v.ruta, v.tramo, v.sector, v.tipo, viaFte(v), v.entidad, pn[v.prov]?.n, pn[v.prov]?.d].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => (orden[a.transito_cod] ?? 9) - (orden[b.transito_cod] ?? 9) || (b.fecha || "").localeCompare(a.fecha || ""));
-  $("#vias").innerHTML = rows.map(v => `<tr class="clk" data-key="${esc(v._key)}" tabindex="0"><td><span class="tr" style="--c:${viaColor(v.transito_cod)}">${esc(v.transito.replace("Tránsito ", ""))}</span>${v.por_confirmar ? '<div class="muted" style="font-size:12px">por confirmar</div>' : ""}</td>
+  $("#vias").innerHTML = rows.map(v => `<tr class="clk" data-key="${esc(v._key)}" data-src="${viaSrc(v)}" tabindex="0"><td><span class="tr" style="--c:${viaColor(v.transito_cod)}">${esc(v.transito.replace("Tránsito ", ""))}</span>${v.por_confirmar ? '<div class="muted" style="font-size:12px">por confirmar</div>' : ""}</td>
     <td>${esc(cap(v.tipo))}${v.puente ? ' <span class="muted">· puente</span>' : ""}</td>
-    <td><b>${esc(v.ruta)}</b> · ${esc(v.tramo)}<div class="muted" style="font-size:12px">sector ${esc(v.sector)} · km ${esc(v.km_ini)}</div></td>
+    <td><b>${esc(v.ruta)}</b> · ${esc(v.tramo)}<div class="muted" style="font-size:12px">sector ${esc(v.sector)} · km ${esc(v.km_ini)} · ${viaFte(v)}${v.entidad && v.entidad !== "PVN" ? ` (${esc(v.entidad)})` : ""}</div></td>
     <td>${v.prov ? `${esc(title(pn[v.prov]?.n))} <span class="muted">· ${esc(title(pn[v.prov]?.d))}</span>` : esc(regName(v.reg)) || "—"}</td>
     <td class="num" style="white-space:nowrap">${v.fecha ? fmtDay(v.fecha) : "—"}${v.dias != null ? `<div class="muted" style="font-size:12px">${v.dias} días</div>` : ""}</td></tr>`).join("")
     || `<tr><td colspan="5" class="muted">${q || viaF ? "Ninguna emergencia coincide." : state.region ? `Sin emergencias viales en ${esc(regName(state.region))}.` : "Sin emergencias viales registradas."}</td></tr>`;
-  $("#vias-note").textContent = `${rows.length} de ${V.vias.length} emergencias. Clic en una fila para ver su cronología, contratista y fotos. "Por confirmar": PROVIAS aún no validó ese reporte.`;
+  $("#vias-note").textContent = `${rows.length} de ${V.vias.length} emergencias. Clic en una fila para ver su detalle. ${(m => m ? `Incluye ${plural(V.vias.filter(v => v.fuente === "mtc").length, "emergencia que solo está", "emergencias que solo están")} en el reporte del COES-MTC del ${fmtDay(m.fecha)} (${m.turno}). ` : "")(V.vias.find(v => v.informe)?.informe)}"Por confirmar": PROVIAS aún no validó ese reporte.`;
 }
 $("#vq").addEventListener("input", () => D && filterVias());
-$("#vias").addEventListener("click", e => { const r = e.target.closest("tr[data-key]"); if (r) openDetail({source: "provias", kind: "emergencia", key: r.dataset.key}); });
-$("#vias").addEventListener("keydown", e => { const r = e.target.closest("tr[data-key]"); if (r && e.key === "Enter") openDetail({source: "provias", kind: "emergencia", key: r.dataset.key}); });
+$("#vias").addEventListener("click", e => { const r = e.target.closest("tr[data-key]"); if (r) openDetail({source: r.dataset.src, kind: "emergencia", key: r.dataset.key}); });
+$("#vias").addEventListener("keydown", e => { const r = e.target.closest("tr[data-key]"); if (r && e.key === "Enter") openDetail({source: r.dataset.src, kind: "emergencia", key: r.dataset.key}); });
 function renderZonas() {
   const q = ($("#zq").value || "").toLowerCase();
   const rows = V.zonas.filter(z => !q || [z.region, z.provincia, z.distrito, z.peligros_g, z.paraje].join(" ").toLowerCase().includes(q));
@@ -1764,7 +1765,7 @@ $("#pq").addEventListener("input", () => D && filterPron());
 const SHORT = {senamhi_avisos: "SENAMHI avisos", senamhi_uv: "SENAMHI UV", senamhi_pronostico: "SENAMHI pronóstico", senamhi_hidro: "SENAMHI hidrología",
   indeci: "INDECI", indeci_fotos: "INDECI fotos", igp: "IGP sismos", serfor: "SERFOR incendios", ingemmet: "INGEMMET", enfen: "ENFEN", firms: "NASA FIRMS",
   com_pnp: "PNP comunicados", com_provias: "PROVIAS notas", com_mtc: "MTC notas", com_mininter: "MININTER notas", gobpe_estado: "gob.pe Estado",
-  provias: "PROVIAS vías", bomberos: "Bomberos", dhn_avisos: "DHN avisos", dhn_pronosticos: "DHN pronósticos", clima_openmeteo: "Open-Meteo lluvia", olas_openmeteo: "Open-Meteo olas", ana_obras: "ANA obras", indeci_recursos: "INDECI recursos", sinpad_historial: "SINPAD historial", declaratorias: "Estados de emergencia"};
+  provias: "PROVIAS vías", mtc_vias: "MTC vías", bomberos: "Bomberos", dhn_avisos: "DHN avisos", dhn_pronosticos: "DHN pronósticos", clima_openmeteo: "Open-Meteo lluvia", olas_openmeteo: "Open-Meteo olas", ana_obras: "ANA obras", indeci_recursos: "INDECI recursos", sinpad_historial: "SINPAD historial", declaratorias: "Estados de emergencia"};
 const LAT = {rows: [], counts: {}, more: false, next: null, req: 0};
 function writeHash() {
   const p = [state.region && `r=${state.region}`, state.latSource && `f=${state.latSource}`].filter(Boolean).join("&");

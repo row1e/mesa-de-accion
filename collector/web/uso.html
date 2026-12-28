@@ -87,7 +87,7 @@ const nf = new Intl.NumberFormat("es-PE");
 const DOW = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MON = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
 const dia = iso => { const d = new Date(iso + "T12:00:00"); return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
 const horas = m => m < 60 ? `${m} min` : `${nf.format(Math.floor(m / 60))} h ${String(m % 60).padStart(2, "0")}`;
-const FUENTE = {indeci: "INDECI", gobpe_estado: "Respuesta del Estado (gob.pe)", provias: "PROVIAS", bomberos: "Bomberos", senamhi_avisos: "SENAMHI avisos",
+const FUENTE = {indeci: "INDECI", gobpe_estado: "Respuesta del Estado (gob.pe)", provias: "PROVIAS", mtc_vias: "MTC vías", bomberos: "Bomberos", senamhi_avisos: "SENAMHI avisos",
   senamhi_hidro: "SENAMHI hidrológicos", igp: "Sismos IGP", serfor: "Incendios SERFOR", ingemmet: "INGEMMET", corresponsales: "Corresponsales",
   com_pnp: "Comunicados PNP", com_mtc: "Comunicados MTC", com_mininter: "Comunicados MININTER", com_provias: "Comunicados PROVIAS",
   declaratorias: "Estados de emergencia", ana_obras: "Obras ANA", indeci_recursos: "Recursos INDECI", dhn_avisos: "DHN avisos", enfen: "ENFEN", firms: "NASA FIRMS"};

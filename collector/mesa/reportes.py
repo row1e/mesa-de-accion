@@ -258,5 +258,5 @@ def _cruce(r):
     if r.get("tipo") in ("via", "huaico") and p:
         vs = [v for v in D.get("vias") or [] if v.get("prov") == p]
         if vs:
-            out.append(f"{len(vs)} emergencia{'s' if len(vs) != 1 else ''} vial{'es' if len(vs) != 1 else ''} PROVIAS en la provincia")
+            out.append(f"{len(vs)} emergencia{'s' if len(vs) != 1 else ''} vial{'es' if len(vs) != 1 else ''} (PROVIAS y MTC) en la provincia")
     return out

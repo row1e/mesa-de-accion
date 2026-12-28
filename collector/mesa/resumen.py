@@ -231,11 +231,11 @@ def _build(horas, lugar=None):
     inter = [v for v in V if v.get("transito_cod") == "03"]
     puntos.append(_punto(
         "vias", "Vías", f"{_pl(len(inter), 'vía nacional interrumpida', 'vías nacionales interrumpidas')}; {_pl(len(nv), 'emergencia vial nueva', 'emergencias viales nuevas')}",
-        f"PROVIAS registra {len(V)} emergencias en la red vial nacional: {sum(1 for v in V if v.get('transito_cod') == '02')} con tránsito restringido "
+        f"PROVIAS y el COES-MTC registran {len(V)} emergencias en la red vial nacional: {sum(1 for v in V if v.get('transito_cod') == '02')} con tránsito restringido "
         f"y {len(inter)} con tránsito interrumpido; {sum(1 for v in V if v.get('por_confirmar') or v.get('transito_cod') == '04')} reportes están por confirmar.",
         3 if inter else 2 if nv else 1,
         {"vias_interrumpidas": len(inter), "emergencias_viales_nuevas": len(nv), "emergencias_viales_total": len(V)},
-        [_item("provias", "emergencia", v["_key"], f"{v['transito']} · {(v.get('tipo') or '').capitalize()}", f"{v.get('ruta')} · {v.get('tramo')}", pn(v.get("prov")))
+        [_item("mtc_vias" if v.get("fuente") == "mtc" else "provias", "emergencia", v["_key"], f"{v['transito']} · {(v.get('tipo') or '').capitalize()}", f"{v.get('ruta')} · {v.get('tramo')}", pn(v.get("prov")))
          for v in inter + [x for x in nv if x not in inter]][:8], periodo=f"estado actual · nuevas: registradas en las últimas 24 h"))
 
     # ── Mar (DHN) ──

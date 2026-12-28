@@ -75,7 +75,8 @@ INTERVALS = {
     "senamhi_uv": 6 * 3600,
     "enfen": 12 * 3600,
     "provias": 30 * 60,          # visor de emergencias viales (SGCV): novedad cada ~1 h
-    "dhn_avisos": 60 * 60,       # avisos especiales de oleaje y viento: unos pocos por semana
+    "mtc_vias": 60 * 60,         # Excel del COES-MTC: uno en la mañana y otro en la noche; si no hay uno nuevo, solo lee las dos páginas
+    "dhn_avisos": 60 * 60,     # avisos especiales de oleaje y viento: unos pocos por semana
     "dhn_pronosticos": 12 * 3600, # mapas del modelo de olas: corre una vez al día (00Z)
     "clima_openmeteo": 3 * 3600, # lluvia, nubes y viento por provincia (malla ~620 puntos; los modelos se renuevan cada 6 h)
     "olas_openmeteo": 6 * 3600,  # modelo global de olas, referencial

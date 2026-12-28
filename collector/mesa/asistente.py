@@ -35,7 +35,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
-from . import db, detail, snapshot
+from . import db, detail, snapshot, vias
 from .sources import SOURCES
 
 MODELO = os.environ.get("MESA_IA_MODEL", "claude-sonnet-5")   # textos cortos con datos dados: Sonnet alcanza
@@ -86,7 +86,7 @@ TIPOS = {
                  "Escribe el resumen para el inicio de turno de una redacción. Devuelve cuatro piezas: "
                  "\"Lo principal\" (3 a 5 oraciones con lo más relevante), \"Qué está escalando\" (avisos de "
                  "nivel alto, eventos con muchas personas afectadas o que siguen reportando), \"Vías\" (estado "
-                 "de las carreteras según PROVIAS en vias_provias: primero las de tránsito interrumpido, luego "
+                 "de las carreteras según PROVIAS y el COES-MTC (cada una dice su fuente) en vias_provias: primero las de tránsito interrumpido, luego "
                  "las por confirmar y después las restringidas, cada una con ruta, tramo o sector, el tipo de "
                  "problema y desde cuándo; cuántas hay en total por condición; si no hay ninguna registrada, "
                  "dilo en una frase) y \"Qué vigilar\" (lo que puede cambiar en las próximas horas según los "
@@ -205,7 +205,7 @@ def dossier_briefing(lugar=None):
     }
     salud = {h["id"]: h for h in snapshot.health()}   # build() no incluye la salud; la API la agrega aparte
     cita = [{"institucion": SOURCES[s]["org"], "documento": SOURCES[s]["name"], "hora_dato": _iso(salud.get(s, {}).get("last_ok")),
-             "url": None} for s in ("senamhi_avisos", "indeci", "igp", "serfor", "enfen", "provias", "bomberos", "dhn_avisos", "ana_obras") if s in SOURCES]
+             "url": None} for s in ("senamhi_avisos", "indeci", "igp", "serfor", "enfen", "provias", "mtc_vias", "bomberos", "dhn_avisos", "ana_obras") if s in SOURCES]
     return dossier, cita, f"Briefing {now.strftime('%d/%m %H:%M')}"
 
 
@@ -267,7 +267,7 @@ def _dossier_briefing_lugar(code):
         "enfen_nacional": {k: F["enfen"].get(k) for k in ("numero", "estado", "fecha") if F["enfen"].get(k)},
     }
     salud = {h["id"]: h for h in snapshot.health()}
-    fuentes = ("senamhi_avisos", "senamhi_hidro", "senamhi_pronostico", "senamhi_uv", "indeci", "igp", "serfor", "ingemmet", "enfen", "provias", "bomberos", "dhn_avisos", "ana_obras",
+    fuentes = ("senamhi_avisos", "senamhi_hidro", "senamhi_pronostico", "senamhi_uv", "indeci", "igp", "serfor", "ingemmet", "enfen", "provias", "mtc_vias", "bomberos", "dhn_avisos", "ana_obras",
                "indeci_recursos", "sinpad_historial")
     cita = [{"institucion": SOURCES[s]["org"], "documento": SOURCES[s]["name"], "hora_dato": _iso(salud.get(s, {}).get("last_ok")),
              "url": None} for s in fuentes if s in SOURCES]
@@ -577,8 +577,8 @@ def _bomberos_semana(filtro):
 
 
 def _vias(filtro=lambda v: True, eventos=True, restringidas=False, limite=8):
-    """Emergencias viales de PROVIAS para el dossier: conteo por condición de tránsito y las que más importan."""
-    vs = [v for v in db.get_items("provias", "emergencia") if filtro(v)]
+    """Emergencias viales de PROVIAS y del MTC para el dossier: conteo por condición de tránsito y las que más importan."""
+    vs = [v for v in vias.todas() if filtro(v)]
     orden = {"03": 0, "04": 1, "02": 2, "01": 3}
     top = sorted(vs, key=lambda v: (orden.get(v.get("transito_cod"), 9), -(int(v["fecha"].replace("-", "")) if v.get("fecha") else 0)))
     eventos = [e.get("nombre") for e in db.get_items("provias", "evento") if e.get("emergencias", 1)] if eventos else None   # sin ubicación: solo en el nacional
@@ -587,7 +587,7 @@ def _vias(filtro=lambda v: True, eventos=True, restringidas=False, limite=8):
             "reportes_por_confirmar": sum(1 for v in vs if v.get("por_confirmar") or v.get("transito_cod") == "04"),
             **({"eventos_activos": eventos} if eventos is not None else {}),
             # En el nacional, solo interrumpidas y por confirmar (las restringidas son más de cien); en un lugar, también estas.
-            "principales": [{"transito": v.get("transito"), "por_confirmar": bool(v.get("por_confirmar")), "tipo": v.get("tipo"), "ruta": v.get("ruta"), "tramo": v.get("tramo"),
+            "principales": [{"fuente": "COES-MTC" if v.get("fuente") == "mtc" else "PROVIAS", "transito": v.get("transito"), "por_confirmar": bool(v.get("por_confirmar")), "tipo": v.get("tipo"), "ruta": v.get("ruta"), "tramo": v.get("tramo"),
                              "sector": v.get("sector"), "km": v.get("km_ini"), "desde": v.get("fecha"), "dias": v.get("dias"),
                              "puente": v.get("puente") or None}
                             for v in top if v.get("transito_cod") in (("03", "04", "02") if restringidas else ("03", "04"))][:limite]}
@@ -624,7 +624,7 @@ def generar(tipo, alcance, ref, actor, origen=None, lugar=None):
         except ValueError as e:
             raise IAError(str(e), 400) from None
         salud = {h["id"]: h for h in snapshot.health()}
-        fuentes = ("senamhi_avisos", "indeci", "serfor", "igp", "provias", "dhn_avisos", "bomberos", "ana_obras", "enfen")
+        fuentes = ("senamhi_avisos", "indeci", "serfor", "igp", "provias", "mtc_vias", "dhn_avisos", "bomberos", "ana_obras", "enfen")
         cita = [{"institucion": SOURCES[s]["org"], "documento": SOURCES[s]["name"], "hora_dato": _iso(salud.get(s, {}).get("last_ok")),
                  "url": None} for s in fuentes if s in SOURCES]
         titulo = f"Resumen del día · {dossier['lugar']} · {datetime.datetime.now(LIMA).strftime('%d/%m %H:%M')}"

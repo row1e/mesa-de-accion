@@ -291,7 +291,28 @@ def _provias(it):
     return {"fields": {k: v for k, v in (det.get("data") or {}).items() if k != "Fotos"}, "linea": linea}
 
 
+def _mtc_texto(m):
+    return f"Reporte del COES-MTC, {m['informe']['fecha']} ({m['informe']['turno']}):\n{m['texto']}"
+
+
+def _mtc_enlace(m):
+    from .sources.mtc import PAGINAS
+    return {"label": "Reportes diarios del COES-MTC (gob.pe)", "url": PAGINAS[0 if m["informe"]["turno"] == "noche" else 1]}
+
+
+def _f_mtc_via(it, ex):
+    return {"title": f"{it['transito']} · {it.get('tipo') or ''}", "subtitle": f"{it.get('ruta')} · {it.get('tramo')} · sector {it.get('sector')}", "level": None,
+            "facts": [["Condición de tránsito", it["transito"]], ["Tipo", it.get("tipo")], ["Ruta", it.get("ruta")],
+                      ["Tramo y sector", f"{it.get('tramo')} · {it.get('sector')}"], ["Progresiva", f"km {it.get('km_ini')} a {it.get('km_fin')}"],
+                      ["Ubicación", it.get("lugar") or "—"], ["Desde", it.get("fecha")], ["A cargo de", it.get("entidad") or "—"],
+                      ["Reporte", f"{it['informe']['fecha']} · {it['informe']['turno']}"], ["Código", it.get("codigo")]],
+            "text": _mtc_texto(it), "images": [], "links": [_mtc_enlace(it)],
+            "fields": {k: v for k, v in it.items() if not k.startswith("_") and k not in ("texto", "informe", "kms")}}
+
+
 def _f_provias(it, ex):
+    from . import vias
+    m = vias.del_mtc(it)
     f, linea = ex.get("fields") or {}, ex.get("linea") or []
     cron = "\n\n".join(f"{x['fecha']} — {x['texto']}" for x in linea[:12] if x["texto"])
     return {"title": f"{it.get('transito')} · {(it.get('tipo') or '').capitalize()}",
@@ -304,9 +325,9 @@ def _f_provias(it, ex):
                       ["Estado", f.get("Estado") or "—"], ["Contratista / concesión", f.get("Contratista") or f.get("Concesion") or "—"],
                       ["Unidad zonal", f.get("Zonal") or "—"], ["Rutas alternas", (f.get("RutasAlt") or "").strip() or "—"]],
             "text": "\n\n".join(x for x in (f.get("UltimaActualizacion") and f"Última actualización: {' '.join(f['UltimaActualizacion'].split())}",
-                                             cron and f"Cronología (lo más reciente primero):\n{cron}") if x) or None,
+                                             m and _mtc_texto(m), cron and f"Cronología (lo más reciente primero):\n{cron}") if x) or None,
             "images": [{**ph, "url": foto_via_local(ph["url"])} for x in linea for ph in x["fotos"]][:6],
-            "links": [{"label": "Visor de Emergencias Viales (PROVIAS)", "url": "https://wsgcv.proviasnac.gob.pe/emergenciavial"}],
+            "links": [{"label": "Visor de Emergencias Viales (PROVIAS)", "url": "https://wsgcv.proviasnac.gob.pe/emergenciavial"}] + ([_mtc_enlace(m)] if m else []),
             "fields": f or {k: v for k, v in it.items() if not k.startswith("_")}}
 
 
@@ -653,7 +674,7 @@ FORMAT = {
     ("igp", "sismo"): _f_sismo, ("serfor", "alerta"): _f_alerta, ("serfor", "foco"): _f_foco,
     ("ingemmet", "zona_alerta"): _f_zona, ("senamhi_hidro", "aviso_estacion"): _f_hidro, ("indeci", "item"): _f_indeci,
     ("senamhi_uv", "uv_zona"): _f_uv, ("senamhi_pronostico", "ciudad"): _f_pronostico,
-    ("senamhi_avisos", "aviso"): _f_aviso, ("firms", "deteccion"): _f_firms, ("provias", "emergencia"): _f_provias,
+    ("senamhi_avisos", "aviso"): _f_aviso, ("firms", "deteccion"): _f_firms, ("provias", "emergencia"): _f_provias, ("mtc_vias", "emergencia"): _f_mtc_via,
     ("bomberos", "parte"): _f_bomberos, ("dhn_avisos", "aviso_dhn"): _f_aviso_dhn, ("olas_openmeteo", "punto"): _f_ola_punto, ("ana_obras", "obra"): _f_obra_ana, ("indeci_recursos", "recurso"): _f_recurso, ("corresponsales", "reporte"): _f_reporte,
     ("declaratorias", "decreto"): _f_decreto, ("gobpe_estado", "nota"): _f_nota_estado,
 }

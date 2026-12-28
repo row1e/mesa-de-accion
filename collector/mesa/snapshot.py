@@ -7,6 +7,7 @@ import time
 from zoneinfo import ZoneInfo
 
 from . import config, db, geo, runner
+from . import vias as mod_vias
 from .sources import SOURCES, others
 
 LIMA = ZoneInfo("America/Lima")
@@ -208,8 +209,8 @@ def build():
         alertas = db.get_items("serfor", "alerta")
         zonas = db.get_items("ingemmet", "zona_alerta")
         vias = [{k: v for k, v in e.items() if k in ("id", "lon", "lat", "transito_cod", "transito", "por_confirmar", "tipo", "ruta", "tramo", "sector",
-                                                      "km_ini", "km_fin", "fecha", "dias", "puente", "prov", "reg", "_key", "_first_seen")}
-                for e in db.get_items("provias", "emergencia")]
+                                                      "km_ini", "km_fin", "fecha", "dias", "puente", "prov", "reg", "_key", "_first_seen", "fuente", "entidad", "informe")}
+                for e in mod_vias.todas()]
         vias_eventos = [e.get("nombre") for e in db.get_items("provias", "evento") if e.get("emergencias", 1)]   # sin emergencias: ya pasó
         # Fotos de emergencias viales: hasta 3 por emergencia vigente, de la más reciente a la más antigua
         vias_by, vias_fotos = {v["_key"]: v for v in vias}, []
