@@ -1160,7 +1160,7 @@ function renderRail() {
       <dt>SINPAD</dt><dd>${(() => { const s = D.sinpad?.por_prov?.[p.id]; if (!s) return "—"; const pk = d3.greatest(Object.entries(s), ([, v]) => v[2]);
         return pk && pk[1][2] ? `peor año ${pk[0]}: ${nf.format(pk[1][2])} damnificados <span class="muted">(corte ${fmtDay(D.sinpad.fecha_corte)})</span>` : "—"; })()}</dd>
       <dt>Mar (DHN)</dt><dd>${(() => { const r = ["oleaje", "viento"].map(t => [t, marProvs(t)[p.id]]).filter(([, v]) => v); return r.length ? r.map(([t, v]) => `${t} ${MAR_PAL[t][v.n]} <a href="#" data-mar="${esc(v.a._key)}">N° ${esc(v.a.numero)}</a>`).join(" · ") : "—"; })()}</dd>
-      <dt>Vías (PROVIAS)</dt><dd>${(() => { const vs = V.vias.filter(v => v.prov === p.id); return vs.length ? `${vs.length}: ${[["03", "interrumpida"], ["02", "restringida"], ["04", "por confirmar"]].map(([c, t]) => [vs.filter(v => v.transito_cod === c).length, t]).filter(([n]) => n).map(([n, t]) => `${n} ${t}${n > 1 ? "s" : ""}`).join(", ")}` : "—"; })()}</dd>
+      <dt>Vías (PROVIAS)</dt><dd>${(() => { const vs = V.vias.filter(v => v.prov === p.id); return vs.length ? `${vs.length}: ${[["03", "interrumpida"], ["02", "restringida"], ["04", "por confirmar"]].map(([c, t]) => [vs.filter(v => viaEs(v, c)).length, t]).filter(([n]) => n).map(([n, t]) => `${n} ${t}${n > 1 ? "s" : ""}`).join(", ")}` : "—"; })()}</dd>
       <dt>Daños ${D.danos?.dias || 7} días</dt><dd>${D.danos?.por_prov?.[p.id] ? `${danosChips(D.danos.por_prov[p.id].totales, 4)} <span class="muted">(${D.danos.por_prov[p.id].n_eventos} eventos)</span>` : "—"}</dd></dl>
       ${midisBlock(p.id)}
       <button type="button" class="zbtn" data-dep="${p.id.slice(0, 2)}">Acercar a ${title(p.d)}</button></div>`;
@@ -1194,7 +1194,7 @@ function renderThesis() {
   const lv = Object.values(V.levelsByDay[V.snapshot] || {}), n4 = lv.filter(c => c.m === 4).length, n3 = lv.filter(c => c.m === 3).length;
   const rep = V.indeci.filter(i => i.clase === "reporte"), nuevos = rep.filter(i => !i.seguimiento);
   const topEv = d3.rollups(nuevos, v => v.length, i => title(i.evento)).sort((a, b) => b[1] - a[1]).slice(0, 2);
-  const vi = V.vias.filter(v => v.transito_cod === "03").length, vc = V.vias.filter(v => v.transito_cod === "04").length;
+  const vi = V.vias.filter(v => v.transito_cod === "03").length, vc = V.vias.filter(v => viaEs(v, "04")).length;
   const bAct = V.bomberos.filter(b => b.estado === "Atendiendo"), bInc = bAct.filter(b => b.categoria === "Incendio").length, bGr = bAct.filter(bomGrande).length;
   const fuegos = incendios().filter(f => f.estado !== "Extinguido"), grande = fuegos[0];
   const desde = Date.parse(V.built.replace(" ", "T") + ":00-05:00") - 864e5;
@@ -1203,7 +1203,7 @@ function renderThesis() {
   const tiles = [
     ["#mapa", n4 + n3, `provincias${en} en aviso <b>naranja o rojo</b> hoy`, n4 ? `${n4} en rojo · ${lv.length} con algún aviso` : `${lv.length} con algún aviso SENAMHI`, n4 ? "--n4" : n3 ? "--n3" : null],
     ["#indeci-sec", nuevos.length, `emergencias nuevas${en} reportadas por INDECI en ${V.indeciWindowH} h`, topEv.length ? topEv.map(([e, k]) => `${esc(e)} (${k})`).join(" · ") : "sin reportes nuevos", null],
-    ["#vias-sec", vi, `vías <b>interrumpidas</b>${en} (PROVIAS)`, `${vc} por confirmar · ${plural(V.vias.length, "emergencia vial", "emergencias viales")} en total`, vi ? "--n4" : null],
+    ["#vias-sec", vi, `vías <b>interrumpidas</b>${en} (PROVIAS)`, `${vc} con reporte por confirmar · ${plural(V.vias.length, "emergencia vial", "emergencias viales")} en total`, vi ? "--n4" : null],
     ["#bom-sec", bAct.length, `emergencias que los bomberos atienden <b>ahora</b>${en}`, V.bomberos.length || !R ? `${bGr ? `<b>${bGr} grande${bGr === 1 ? "" : "s"}</b> (${BOM_GRANDE}+ unidades) · ` : ""}${bInc} incendio${bInc === 1 ? "" : "s"} · ${nf.format(V.bomberos.length)} partes en 24 h (Lima, Callao y costa sur)` : "la página del CGBVP no cubre esta región", bGr ? "--n4" : bInc ? "--fuego" : null],
     (() => { const h24 = V.estado.filter(c => estT(c) > desde), top = R ? d3.rollups(h24, v => v.length, c => c.inst_nombre.split(" - ")[0]) : d3.rollups(h24.filter(c => c.regiones[0]), v => v.length, c => c.regiones[0]);
       top.sort((a, b) => b[1] - a[1]);
@@ -1328,6 +1328,8 @@ function renderSerfor() {
 const VIA_T = [["03", "Interrumpido"], ["02", "Restringido"], ["04", "Por confirmar"], ["01", "Normal"]];
 const viaColor = c => ({"03": css("--n4"), "02": css("--n2"), "04": css("--ink-3"), "01": css("--ok")})[c] || css("--ink-3");
 const cap = s => s ? s.charAt(0) + s.slice(1).toLowerCase() : "";
+// "Por confirmar" es el estado del reporte, no de la vía: una vía interrumpida puede estar además por confirmar.
+const viaEs = (v, c) => c === "04" ? !!v.por_confirmar || v.transito_cod === "04" : v.transito_cod === c;
 let viaF = "";
 // ── Mar (DHN) ─────────────────────────────────────────────────────────────
 const fmtDM = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "";
@@ -1678,8 +1680,8 @@ const viaFotos = () => (D.viasFotos || []).filter(f => !state.region || f.reg ==
   meta: `${f.transito.replace("Tránsito ", "")} · ${f.ruta} · ${cap(f.sector)}`, ref: {source: "provias", kind: "emergencia", key: f.key},
   credit: "Foto: PROVIAS Nacional — visor de emergencias viales", t: f.fecha ? Date.parse(f.fecha.slice(0, 10) + "T12:00:00-05:00") || 0 : 0}));
 function renderVias() {
-  const vs = V.vias, n = c => vs.filter(v => v.transito_cod === c).length;
-  $("#vias-cnt").innerHTML = VIA_T.map(([c, t]) => `<div><div class="big num" style="color:${viaColor(c)}">${n(c)}</div><p>tránsito ${t.toLowerCase()}</p></div>`).join("");
+  const vs = V.vias, n = c => vs.filter(v => viaEs(v, c)).length;
+  $("#vias-cnt").innerHTML = VIA_T.map(([c, t]) => `<div><div class="big num" style="color:${viaColor(c)}">${n(c)}</div><p>${c === "04" ? "reportes por confirmar" : `tránsito ${t.toLowerCase()}`}</p></div>`).join("");
   const ev = D.viasEventos || [];
   $("#vias-ev").hidden = !ev.length;
   $("#vias-ev").textContent = ev.length ? `Evento activo según PROVIAS: ${ev.join(" · ")}` : "";
@@ -1695,16 +1697,16 @@ function filterVias() {
   const q = ($("#vq").value || "").toLowerCase();
   const pn = Object.fromEntries(V.geo.provs.features.map(f => [f.properties.id, f.properties]));
   const orden = {"03": 0, "04": 1, "02": 2, "01": 3};
-  const rows = V.vias.filter(v => (!viaF || v.transito_cod === viaF)
+  const rows = V.vias.filter(v => (!viaF || viaEs(v, viaF))
       && (!q || [v.ruta, v.tramo, v.sector, v.tipo, pn[v.prov]?.n, pn[v.prov]?.d].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => (orden[a.transito_cod] ?? 9) - (orden[b.transito_cod] ?? 9) || (b.fecha || "").localeCompare(a.fecha || ""));
-  $("#vias").innerHTML = rows.map(v => `<tr class="clk" data-key="${esc(v._key)}" tabindex="0"><td><span class="tr" style="--c:${viaColor(v.transito_cod)}">${esc(v.transito.replace("Tránsito ", ""))}</span></td>
+  $("#vias").innerHTML = rows.map(v => `<tr class="clk" data-key="${esc(v._key)}" tabindex="0"><td><span class="tr" style="--c:${viaColor(v.transito_cod)}">${esc(v.transito.replace("Tránsito ", ""))}</span>${v.por_confirmar ? '<div class="muted" style="font-size:12px">por confirmar</div>' : ""}</td>
     <td>${esc(cap(v.tipo))}${v.puente ? ' <span class="muted">· puente</span>' : ""}</td>
     <td><b>${esc(v.ruta)}</b> · ${esc(v.tramo)}<div class="muted" style="font-size:12px">sector ${esc(v.sector)} · km ${esc(v.km_ini)}</div></td>
     <td>${v.prov ? `${esc(title(pn[v.prov]?.n))} <span class="muted">· ${esc(title(pn[v.prov]?.d))}</span>` : esc(regName(v.reg)) || "—"}</td>
     <td class="num" style="white-space:nowrap">${v.fecha ? fmtDay(v.fecha) : "—"}${v.dias != null ? `<div class="muted" style="font-size:12px">${v.dias} días</div>` : ""}</td></tr>`).join("")
     || `<tr><td colspan="5" class="muted">${q || viaF ? "Ninguna emergencia coincide." : state.region ? `Sin emergencias viales en ${esc(regName(state.region))}.` : "Sin emergencias viales registradas."}</td></tr>`;
-  $("#vias-note").textContent = `${rows.length} de ${V.vias.length} emergencias. Clic en una fila para ver su cronología, contratista y fotos. La condición de tránsito es la del mapa de PROVIAS; "por confirmar" aún no fue validada.`;
+  $("#vias-note").textContent = `${rows.length} de ${V.vias.length} emergencias. Clic en una fila para ver su cronología, contratista y fotos. "Por confirmar": PROVIAS aún no validó ese reporte.`;
 }
 $("#vq").addEventListener("input", () => D && filterVias());
 $("#vias").addEventListener("click", e => { const r = e.target.closest("tr[data-key]"); if (r) openDetail({source: "provias", kind: "emergencia", key: r.dataset.key}); });

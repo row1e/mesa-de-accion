@@ -233,7 +233,9 @@ def _dmy(s):
 def provias():
     # El panel trae tipo, ruta, tramo y fecha; la lista del mapa, la condición de tránsito vigente (incluye
     # "por confirmar"), los días transcurridos y si es puente. Se unen por IdEmergenciaVial.
-    adm = "idTipoAdministracion=1_2_4_5_6"
+    # "Por confirmar" (04) es el estado del reporte, no de la vía: ahí vale la condición del panel, para no esconder una
+    # vía interrumpida, y se marca aparte. El tipo 3 son las concesiones.
+    adm = "idTipoAdministracion=1_2_3_4_5_6"
     panel = fetch_json("provias", f"{PROVIAS}/PanelGetEmergenciaList?fecha=&idDepartamento=&idZonal=&searchValue=&histo=false&{adm}",
                        name="panel.json", headers=PROVIAS_XHR)
     mapa = fetch_json("provias", f"{PROVIAS}/GetEmergenciaList?fecha=&idDepartamento=&idZonal=&idCondicionTransito=&idEvento=&{adm}",
@@ -246,9 +248,12 @@ def provias():
         k, m = str(e["IdEmergenciaVial"]), en_mapa.get(str(e["IdEmergenciaVial"]), {})
         lon, lat = e.get("Longitud"), e.get("Latitud")
         cod = m.get("CondicionTransitoCodigo") or e.get("CodigoCondicionTransito")
+        por_confirmar = cod == "04"
+        if por_confirmar:
+            cod = e.get("CodigoCondicionTransito") or cod
         prov = geo.province_of_point(lon, lat) if lon and lat else None
         recs[k] = {"id": e["IdEmergenciaVial"], "lon": round(lon, 5) if lon else None, "lat": round(lat, 5) if lat else None,
-                   "transito_cod": cod, "transito": TRANSITO.get(cod, e.get("CondicionTransito")),
+                   "transito_cod": cod, "transito": TRANSITO.get(cod, e.get("CondicionTransito")), "por_confirmar": por_confirmar,
                    "tipo": " ".join((e.get("TipoEmergencia") or "").split()), "ruta": e.get("Ruta"), "tramo": e.get("Tramo"),
                    "sector": e.get("Sector"), "km_ini": e.get("ProgresivaIni"), "km_fin": e.get("ProgresivaFin"),
                    "fecha": _dmy(e.get("Fecha")), "dias": m.get("CantDias"), "puente": m.get("EsPuente") == "1",
@@ -265,8 +270,9 @@ def provias():
     db.upsert_items("provias", "evento", eventos, snapshot=True)
     eventos = {k: e for k, e in eventos.items() if e["emergencias"]}
     n = {t: sum(1 for r in recs.values() if r["transito_cod"] == c) for c, t in TRANSITO.items()}
+    sin_confirmar = sum(1 for r in recs.values() if r["por_confirmar"])
     return total, new, (f"{total} emergencias viales ({new} nuevas): {n['Tránsito interrumpido']} interrumpidas, "
-                        f"{n['Tránsito restringido']} restringidas, {n['Por confirmar']} por confirmar"
+                        f"{n['Tránsito restringido']} restringidas ({sin_confirmar} con reporte por confirmar)"
                         + (f" · eventos: {'; '.join(e['nombre'] for e in eventos.values())}" if eventos else ""))
 
 

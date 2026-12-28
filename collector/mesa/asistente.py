@@ -583,10 +583,11 @@ def _vias(filtro=lambda v: True, eventos=True, restringidas=False, limite=8):
     top = sorted(vs, key=lambda v: (orden.get(v.get("transito_cod"), 9), -(int(v["fecha"].replace("-", "")) if v.get("fecha") else 0)))
     eventos = [e.get("nombre") for e in db.get_items("provias", "evento") if e.get("emergencias", 1)] if eventos else None   # sin ubicación: solo en el nacional
     return {"total": len(vs),
-            "por_condicion": {t: sum(1 for v in vs if v.get("transito") == t) for t in ("Tránsito interrumpido", "Tránsito restringido", "Por confirmar")},
+            "por_condicion": {t: sum(1 for v in vs if v.get("transito") == t) for t in ("Tránsito interrumpido", "Tránsito restringido")},
+            "reportes_por_confirmar": sum(1 for v in vs if v.get("por_confirmar") or v.get("transito_cod") == "04"),
             **({"eventos_activos": eventos} if eventos is not None else {}),
             # En el nacional, solo interrumpidas y por confirmar (las restringidas son más de cien); en un lugar, también estas.
-            "principales": [{"transito": v.get("transito"), "tipo": v.get("tipo"), "ruta": v.get("ruta"), "tramo": v.get("tramo"),
+            "principales": [{"transito": v.get("transito"), "por_confirmar": bool(v.get("por_confirmar")), "tipo": v.get("tipo"), "ruta": v.get("ruta"), "tramo": v.get("tramo"),
                              "sector": v.get("sector"), "km": v.get("km_ini"), "desde": v.get("fecha"), "dias": v.get("dias"),
                              "puente": v.get("puente") or None}
                             for v in top if v.get("transito_cod") in (("03", "04", "02") if restringidas else ("03", "04"))][:limite]}

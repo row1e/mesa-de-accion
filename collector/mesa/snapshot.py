@@ -207,7 +207,7 @@ def build():
                  for f in db.get_items("serfor", "foco")]
         alertas = db.get_items("serfor", "alerta")
         zonas = db.get_items("ingemmet", "zona_alerta")
-        vias = [{k: v for k, v in e.items() if k in ("id", "lon", "lat", "transito_cod", "transito", "tipo", "ruta", "tramo", "sector",
+        vias = [{k: v for k, v in e.items() if k in ("id", "lon", "lat", "transito_cod", "transito", "por_confirmar", "tipo", "ruta", "tramo", "sector",
                                                       "km_ini", "km_fin", "fecha", "dias", "puente", "prov", "reg", "_key", "_first_seen")}
                 for e in db.get_items("provias", "emergencia")]
         vias_eventos = [e.get("nombre") for e in db.get_items("provias", "evento") if e.get("emergencias", 1)]   # sin emergencias: ya pasó
