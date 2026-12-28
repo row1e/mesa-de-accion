@@ -328,7 +328,7 @@ def build():
             "uv": uv, "uvUnmatched": uv_unmatched, "pronostico": pron, "hidro": hidro, "lluvia": lluvia,
             "indeci": indeci, "indeciWindowH": INDECI_WINDOW_H,
             "indeciUnlocated": sum(1 for i in indeci if i.get("clase") == "reporte" and not i.get("prov")),
-            "sismos": sismos, "focos": focos, "alertas": alertas, "zonas": zonas, "vias": vias, "viasEventos": vias_eventos,
+            "sismos": sismos, "focos": focos, "alertas": alertas, "zonas": zonas, "vias": vias, "transporte": [{k: v for k, v in t.items() if k != "texto" and (not k.startswith("_") or k == "_key")} for t in mod_vias.transporte()], "viasEventos": vias_eventos,
             "bomberos": bomberos, "bomberosMedicas": bomberos_med, "mar": mar, "obras": obras, "recursos": recursos, "sinpad": sinpad, "declaratorias": declaratorias, "viasFotos": vias_fotos[:80],
             "enfen": {"ultimo_comunicado": com[0] if com else {}}, "firmsCount": firms_n,
             "comunicados": comunicados, "estado": estado, "regions": sorted(regions, key=lambda r: r["n"]),

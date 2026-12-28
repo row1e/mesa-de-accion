@@ -199,6 +199,7 @@ def dossier_briefing(lugar=None):
         "incendios": {"alertas_no_extinguidas": alertas_activas, "focos_calor_24h": len(D["focos"])},
         "enfen": {k: enfen.get(k) for k in ("titulo", "estado", "fecha") if enfen.get(k)},
         "vias_provias": _vias(),
+        "puertos_aeropuertos_trenes_con_cierre": _transporte(),
         "bomberos_24h": _bomberos(),
         "mar_dhn": _mar(),
         "obras_prevencion_ana": _obras_ana(),
@@ -259,6 +260,7 @@ def _dossier_briefing_lugar(code):
                                                   "nivel": z.get("nivel")} for z in F["zonas"]][:6]},
         "vias_provias": _vias(lambda v: v.get("prov") in sc["provs"] or (not v.get("prov") and sc["tipo"] == "departamental" and v.get("reg") == code),
                               eventos=False, restringidas=True, limite=12),
+        "puertos_aeropuertos_trenes_con_cierre": _transporte(lambda t: t.get("prov") in sc["provs"] or (not t.get("prov") and sc["tipo"] == "departamental" and t.get("reg") == code)),
         "bomberos_24h": _bomberos(lambda p: p.get("prov") in sc["provs"] or (not p.get("prov") and sc["tipo"] == "departamental" and p.get("reg") == code)),
         "mar_dhn": _mar(set(sc["provs"])),
         "obras_prevencion_ana": _obras_ana(set(sc["provs"])),
@@ -574,6 +576,12 @@ def _bomberos_semana(filtro):
     return {"registrado_desde": h["registro_desde"], "total_sin_medicas": len(ps), "emergencias_medicas": len(med),
             "por_tipo": dict(collections.Counter(r[i["categoria"]] for r in ps)),
             "escalaron": sum(1 for r in ps if r[i["escalo"]])}
+
+
+def _transporte(filtro=lambda t: True):
+    """Puertos, aeropuertos y trenes con cierre, según el último reporte del COES-MTC (sale dos veces al día)."""
+    return [{"tipo": t["modo"], "nombre": t["nombre"], "estado": t["estado"], "motivo": t["motivo"], "detalle": t["detalle"] or None, "lugar": t["lugar"], "desde": t["fecha"],
+             "ultimo_avance": t["texto"].strip().split("\n")[-1][:400], "reporte_del": f"{t['informe']['fecha']} ({t['informe']['turno']})"} for t in vias.transporte() if filtro(t)]
 
 
 def _vias(filtro=lambda v: True, eventos=True, restringidas=False, limite=8):

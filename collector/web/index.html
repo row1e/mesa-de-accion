@@ -756,6 +756,7 @@ main.wrap section{scroll-margin-top:var(--barH,112px)}   /* la barra fija no deb
     <a href="#enfen-sec">El Niño</a>
     <a href="#senamhi">SENAMHI</a>
     <a href="#vias-sec">Vías</a>
+    <a href="#transporte-sec">Puertos, aeropuertos y trenes</a>
     <a href="#mar-sec">Mar (DHN)</a>
     <a href="#obras-sec">Obras (ANA)</a>
     <a href="#dee-sec">Estados de emergencia</a>
@@ -889,6 +890,15 @@ main.wrap section{scroll-margin-top:var(--barH,112px)}   /* la barra fija no deb
       <input type="search" id="vq" placeholder="Filtrar por ruta, tramo, sector, tipo o provincia">
       <div class="scroll"><table><thead><tr><th>Tránsito</th><th>Tipo de emergencia</th><th>Ruta · tramo · sector</th><th>Lugar</th><th class="num">Desde</th></tr></thead><tbody id="vias"></tbody></table></div>
       <p class="note" id="vias-note"></p>
+    </div>
+  </section>
+  <section id="transporte-sec">
+    <div class="sec-head"><div><p class="eyebrow">COES-MTC · Reporte de emergencias</p><h2>Puertos, aeropuertos y trenes con cierre</h2></div><span class="src">gob.pe/mtc · mañana y noche</span></div>
+    <p class="srcline" data-srcline="mtc_vias"></p>
+    <div class="thesis vias-cnt" id="trn-cnt"></div>
+    <div class="panel" style="margin-top:16px">
+      <div class="scroll"><table><thead><tr><th>Estado</th><th>Puerto, aeropuerto o tramo</th><th>Motivo</th><th>Lugar</th><th class="num">Desde</th></tr></thead><tbody id="trn"></tbody></table></div>
+      <p class="note" id="trn-note"></p>
     </div>
   </section>
   <section id="mar-sec">

@@ -56,7 +56,7 @@ SOURCES = {
                       via="ArcGIS REST (SNIRH)", geo="Coordenadas → provincia", sheet="No existía"),
     "provias": dict(fn=others.provias, org="PROVIAS Nacional", name="Emergencias viales", via="JSON del visor SGCV", geo="Coordenadas → provincia",
                     sheet="MTC vivo; PROVIAS muerto desde 19-05-2026"),
-    "mtc_vias": dict(fn=mtc.vias, org="MTC · COES", name="Reporte de emergencias viales", via="Excel en gob.pe (mañana y noche)",
+    "mtc_vias": dict(fn=mtc.vias, org="MTC · COES", name="Vías, puertos, aeropuertos y trenes", via="Excel en gob.pe (mañana y noche)",
                      geo="Provincia (texto) y coordenadas", sheet="No existía"),
     "indeci_recursos": dict(fn=indeci_geo.recursos, org="INDECI · Geoservicios", name="Recursos para la respuesta (maquinaria, albergues, zonas seguras)",
                             via="ArcGIS REST (geosinpad)", geo="Distrito, provincia, departamento o coordenadas", sheet="No existía"),

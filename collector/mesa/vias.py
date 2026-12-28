@@ -26,6 +26,12 @@ def del_mtc(p):
     return max((m for m in db.get_items("mtc_vias", "emergencia") if misma(p, m)), key=lambda m: m.get("fecha") or "", default=None)
 
 
+def transporte():
+    """Puertos, aeropuertos y tramos de tren con cierre total o parcial según el COES-MTC: primero los cerrados, luego lo más reciente."""
+    ts = [t for modo in ("puerto", "aeropuerto", "tren") for t in db.get_items("mtc_vias", modo)]
+    return sorted(sorted(ts, key=lambda t: t.get("fecha") or "", reverse=True), key=lambda t: -t["grado"])
+
+
 def todas():
     """PROVIAS completo, más lo del MTC que PROVIAS no trae. Un cierre del MTC se omite solo si PROVIAS también lo da por cerrado."""
     pro = [{**v, "fuente": "provias"} for v in db.get_items("provias", "emergencia")]

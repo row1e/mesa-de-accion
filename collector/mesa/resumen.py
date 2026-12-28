@@ -122,6 +122,7 @@ def _recortar(D, sc):
     R["alertas"] = [a for a in D["alertas"] if en(str(a.get("ubigeo") or "")[:4] or None, a.get("reg"))]
     R["focos"] = [f for f in D["focos"] if f[5] == dep and (not prov_level or geo.norm(f[3]) in nombres)]
     R["sismos"] = [s for s in D["sismos"] if len(s) > 9 and s[9] == dep]
+    R["transporte"] = [t for t in D.get("transporte") or [] if en(t.get("prov"), t.get("reg"))]
     R["vias"] = [v for v in D.get("vias") or [] if en(v.get("prov"), v.get("reg"))]
     M = dict(D.get("mar") or {})
     M["avisos"] = [a for a in M.get("avisos") or [] if any(p in P for pp in (a.get("provs_por_dia") or {}).values() for p in pp)]
@@ -237,6 +238,20 @@ def _build(horas, lugar=None):
         {"vias_interrumpidas": len(inter), "emergencias_viales_nuevas": len(nv), "emergencias_viales_total": len(V)},
         [_item("mtc_vias" if v.get("fuente") == "mtc" else "provias", "emergencia", v["_key"], f"{v['transito']} · {(v.get('tipo') or '').capitalize()}", f"{v.get('ruta')} · {v.get('tramo')}", pn(v.get("prov")))
          for v in inter + [x for x in nv if x not in inter]][:8], periodo=f"estado actual · nuevas: registradas en las últimas 24 h"))
+
+    # ── Puertos, aeropuertos y trenes (COES-MTC) ──
+    T = D.get("transporte") or []
+    cerr = [t for t in T if t["grado"] == 4]
+    por = lambda ts, m: sum(1 for t in ts if t["modo"] == m)
+    lista = lambda ts: ", ".join(_pl(por(ts, m), a, b) for m, a, b in (("puerto", "puerto", "puertos"), ("aeropuerto", "aeropuerto", "aeropuertos"), ("tren", "tramo de tren", "tramos de tren")) if por(ts, m))
+    if T:
+        inf = max((t["informe"] for t in T), key=lambda i: (i["fecha"], i["turno"] == "noche"))
+        puntos.append(_punto(
+            "transporte", "Puertos, aeropuertos y trenes", f"Con cierre total: {lista(cerr)}" if cerr else "Sin cierres totales de puertos, aeropuertos ni trenes",
+            (f"Con cierre parcial o restricción: {lista([t for t in T if t['grado'] != 4])}." if len(T) > len(cerr) else ""),
+            2 if cerr else 1, {f"{m}_{g}": por(ts, m) for g, ts in (("cerrados", cerr), ("parciales", [t for t in T if t["grado"] != 4])) for m in ("puerto", "aeropuerto", "tren")},
+            [_item("mtc_vias", t["modo"], t["_key"], f"{t['nombre']} · {t['estado'].lower()}", t.get("motivo"), t.get("lugar")) for t in T][:12],
+            periodo=f"reporte del COES-MTC del {int(inf['fecha'][8:])} {MESES[int(inf['fecha'][5:7]) - 1]} ({inf['turno']})"))
 
     # ── Mar (DHN) ──
     M = D.get("mar") or {}

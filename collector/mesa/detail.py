@@ -310,6 +310,15 @@ def _f_mtc_via(it, ex):
             "fields": {k: v for k, v in it.items() if not k.startswith("_") and k not in ("texto", "informe", "kms")}}
 
 
+def _f_transporte(it, ex):
+    return {"title": f"{it['nombre']} · {it['estado'].lower()}", "subtitle": it.get("motivo") or "", "level": None,
+            "facts": [["Estado", it["estado"]], ["Motivo", it.get("motivo") or "—"], ["Afectación", it.get("detalle") or "—"],
+                      ["Ubicación", (it.get("lugar") or "—") + (" (en el mapa, al centro de la provincia)" if it.get("aprox") else "")], ["Desde", it.get("fecha")],
+                      ["Según", it.get("segun") or "—"], ["Reporte", f"{it['informe']['fecha']} · {it['informe']['turno']}"], ["Código", it.get("codigo")]],
+            "text": _mtc_texto(it), "images": [], "links": [_mtc_enlace(it)],
+            "fields": {k: v for k, v in it.items() if not k.startswith("_") and k not in ("texto", "informe")}}
+
+
 def _f_provias(it, ex):
     from . import vias
     m = vias.del_mtc(it)
@@ -675,6 +684,7 @@ FORMAT = {
     ("ingemmet", "zona_alerta"): _f_zona, ("senamhi_hidro", "aviso_estacion"): _f_hidro, ("indeci", "item"): _f_indeci,
     ("senamhi_uv", "uv_zona"): _f_uv, ("senamhi_pronostico", "ciudad"): _f_pronostico,
     ("senamhi_avisos", "aviso"): _f_aviso, ("firms", "deteccion"): _f_firms, ("provias", "emergencia"): _f_provias, ("mtc_vias", "emergencia"): _f_mtc_via,
+    **{("mtc_vias", modo): _f_transporte for modo in ("puerto", "aeropuerto", "tren")},
     ("bomberos", "parte"): _f_bomberos, ("dhn_avisos", "aviso_dhn"): _f_aviso_dhn, ("olas_openmeteo", "punto"): _f_ola_punto, ("ana_obras", "obra"): _f_obra_ana, ("indeci_recursos", "recurso"): _f_recurso, ("corresponsales", "reporte"): _f_reporte,
     ("declaratorias", "decreto"): _f_decreto, ("gobpe_estado", "nota"): _f_nota_estado,
 }
